@@ -22,6 +22,8 @@ public interface UserService  extends GeneralService<User>{
 	public List<User> findUserInIds(List<Object> id);
 	
 	public List<User> getUsersByIds(String personInCharge);
-	
-	
+
+	public List<User> findByRoleName(String roleName);
+
+
 }

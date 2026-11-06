@@ -99,7 +99,10 @@ public class SystemLogAspect {
      * @param e  
      */    
     @AfterThrowing(pointcut = "controllerAspect()", throwing = "e")    
-     public  void doAfterThrowing(JoinPoint joinPoint, Throwable e) {    
+     public  void doAfterThrowing(JoinPoint joinPoint, Throwable e) {
+        // 先把真实异常完整打印到控制台，避免被参数序列化异常淹没
+        System.err.println(">>> REAL EXCEPTION @ " + joinPoint.getTarget().getClass().getName() + "." + joinPoint.getSignature().getName() + "() : " + e.getClass().getName() + " : " + e.getMessage());
+        e.printStackTrace();
         HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();    
         HttpSession session = request.getSession();    
         Gson gson = new Gson();
@@ -111,7 +114,12 @@ public class SystemLogAspect {
         String params = "";    
          if (joinPoint.getArgs() !=  null && joinPoint.getArgs().length > 0) {    
              for ( int i = 0; i < joinPoint.getArgs().length; i++) {    
-                params += gson.toJson(joinPoint.getArgs()[i]) + ";";    
+                try {
+                    params += gson.toJson(joinPoint.getArgs()[i]) + ";";
+                } catch (Exception ex) {
+                    // 参数含 Servlet API 等不可序列化对象，跳过，避免掩盖真实异常
+                    params += "[unserializable:" + joinPoint.getArgs()[i].getClass().getName() + "];";
+                }
             }    
         }    
          try {    

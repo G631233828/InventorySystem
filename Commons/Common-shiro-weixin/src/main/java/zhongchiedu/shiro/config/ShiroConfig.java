@@ -125,7 +125,8 @@ public class ShiroConfig {
 		CookieRememberMeManager cookieRememberMeManager = new CookieRememberMeManager();
 		cookieRememberMeManager.setCookie(rememberMeCookie());
 		// rememberMe cookie加密的密钥，建议每个项目都不一样，默认AES算法密钥长度（128， 256 ，512位）
-		cookieRememberMeManager.setCipherKey(Base64.decode("4AvVhmFLUs0KTA3Kprseaf=="));
+		// 修复 Shiro-550 反序列化 RCE：弃用 Shiro 默认密钥，改用项目专用随机密钥
+		cookieRememberMeManager.setCipherKey(Base64.decode("1cWBRN04iQXQDa7dvWaRjYO6zPK7EaLXW9VbWKxEKn0="));
 		return cookieRememberMeManager;
 	}
 
@@ -166,7 +167,8 @@ public class ShiroConfig {
 		filterChainDefinitionMap.put("/wechat/tologin", "anon");
 		filterChainDefinitionMap.put("/ddlogin", "anon");
 		filterChainDefinitionMap.put("/wechat/portal/**", "anon");
-		filterChainDefinitionMap.put("/wechatrp/**", "anon");
+		// 报修模块：原为 anon（任意匿名可写），改为 user（需登录）；写接口另补 @RequiresPermissions（见报修模块优化）
+		filterChainDefinitionMap.put("/wechatrp/**", "user");
 //		filterChainDefinitionMap.put("/wechatrp/repairlist/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/geocode/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/wxRepair/**", "anon");
@@ -176,17 +178,19 @@ public class ShiroConfig {
 //		filterChainDefinitionMap.put("/wechatrp/toAudio/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/bindingSuccess/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/operator_repairlist/**", "anon");
-		
+
 		filterChainDefinitionMap.put("/upload/**", "anon");//图片显示
-		filterChainDefinitionMap.put("/wechat/preStock/**", "anon");
-		filterChainDefinitionMap.put("/wechat/cargoFromStorage/**", "anon");
-		filterChainDefinitionMap.put("/wechat/batchOut/**", "anon");
-		filterChainDefinitionMap.put("/wechat/projectPickup", "anon");
-		filterChainDefinitionMap.put("/wechat/stockStatisticsPickup", "anon");
+		// 以下写接口原为 anon。写方法本身带 @RequiresPermissions 的改为 user 做纵深防御（匿名将被重定向到微信 OAuth 登录）；
+		// 无 @RequiresPermissions 的 projectPickup / stockStatisticsPickup 为关键修复点，方法上已补 @RequiresPermissions
+		filterChainDefinitionMap.put("/wechat/preStock/**", "user");
+		filterChainDefinitionMap.put("/wechat/cargoFromStorage/**", "user");
+		filterChainDefinitionMap.put("/wechat/batchOut/**", "user");
+		filterChainDefinitionMap.put("/wechat/projectPickup", "user");
+		filterChainDefinitionMap.put("/wechat/stockStatisticsPickup", "user");
 		filterChainDefinitionMap.put("/wechat/index", "user,addPrincipal");
 		filterChainDefinitionMap.put("/wechat/weChatAuth", "anon");
-		filterChainDefinitionMap.put("/wechat/preStockToStock/**", "anon");
-		filterChainDefinitionMap.put("/wechat/pickUpApplicationToStock/**", "anon");
+		filterChainDefinitionMap.put("/wechat/preStockToStock/**", "user");
+		filterChainDefinitionMap.put("/wechat/pickUpApplicationToStock/**", "user");
 		filterChainDefinitionMap.put("/wechat/login", "anon");
 		// 配置退出 过滤器,其中的具体的退出代码Shiro已经替我们实现了
 		// filterChainDefinitionMap.put("/loginout", "loginout");

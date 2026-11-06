@@ -250,12 +250,12 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			List<Object> stockId = this.findStocks(search);
 			List<Object> userId = this.findUsers(search);
 			ca1.orOperator(Criteria.where("stock.$id").in(stockId), Criteria.where("user.$id").in(userId),
-					Criteria.where("name").regex(search), Criteria.where("personInCharge").regex(search),
-					Criteria.where("projectName").regex(search), Criteria.where("customer").regex(search),
-					Criteria.where("sailesInvoiceNo").regex(search), Criteria.where("inprice").regex(search),
-					Criteria.where("purchaseInvoiceNo").regex(search), Criteria.where("receiptNo").regex(search),
-					Criteria.where("newItemNo").regex(search), Criteria.where("outboundOrder").regex(search),
-					Criteria.where("accepter").regex(search), Criteria.where("paymentOrderNo").regex(search));
+					Criteria.where("name").regex(Common.escapeExprSpecialWord(search)), Criteria.where("personInCharge").regex(Common.escapeExprSpecialWord(search)),
+					Criteria.where("projectName").regex(Common.escapeExprSpecialWord(search)), Criteria.where("customer").regex(Common.escapeExprSpecialWord(search)),
+					Criteria.where("sailesInvoiceNo").regex(Common.escapeExprSpecialWord(search)), Criteria.where("inprice").regex(Common.escapeExprSpecialWord(search)),
+					Criteria.where("purchaseInvoiceNo").regex(Common.escapeExprSpecialWord(search)), Criteria.where("receiptNo").regex(Common.escapeExprSpecialWord(search)),
+					Criteria.where("newItemNo").regex(Common.escapeExprSpecialWord(search)), Criteria.where("outboundOrder").regex(Common.escapeExprSpecialWord(search)),
+					Criteria.where("accepter").regex(Common.escapeExprSpecialWord(search)), Criteria.where("paymentOrderNo").regex(Common.escapeExprSpecialWord(search)));
 		}
 
 		if (Common.isNotEmpty(start) && Common.isNotEmpty(end)) {
@@ -286,9 +286,9 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		Query query = new Query();
 		List<Object> findSupplierIds = this.supplierService.findSupplierIds(search);
 		Criteria ca = new Criteria();
-		ca.orOperator(Criteria.where("entryName").regex(search), Criteria.where("itemNo").regex(search),
-				Criteria.where("name").regex(search, "i"), Criteria.where("supplier.$id").in(findSupplierIds),
-				Criteria.where("projectLeader").regex(search),
+		ca.orOperator(Criteria.where("entryName").regex(Common.escapeExprSpecialWord(search)), Criteria.where("itemNo").regex(Common.escapeExprSpecialWord(search)),
+				Criteria.where("name").regex(Common.escapeExprSpecialWord(search), "i"), Criteria.where("supplier.$id").in(findSupplierIds),
+				Criteria.where("projectLeader").regex(Common.escapeExprSpecialWord(search)),
 				Criteria.where("model").regex(Common.escapeExprSpecialWord(search), "i"));
 //				Criteria.where("model").regex("^" +search.replace("*",".*") + "$", "i"));
 		query.addCriteria(ca);
@@ -326,7 +326,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		}
 		if (Common.isNotEmpty(search)) {
 			Criteria ca = new Criteria();
-			query.addCriteria(ca.orOperator(Criteria.where("name").regex(search),
+			query.addCriteria(ca.orOperator(Criteria.where("name").regex(Common.escapeExprSpecialWord(search)),
 					Criteria.where("model").regex(Common.escapeExprSpecialWord(search))));
 
 		}
@@ -341,7 +341,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		List<Object> list = new ArrayList<>();
 		Query query = new Query();
 
-		query.addCriteria(Criteria.where("userName").regex(search));
+		query.addCriteria(Criteria.where("userName").regex(Common.escapeExprSpecialWord(search)));
 		query.addCriteria(Criteria.where("isDelete").is(false));
 		List<Stock> lists = this.stockService.find(query, Stock.class);
 		for (Stock li : lists) {
@@ -804,8 +804,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	                    out.put("t11", Common.isEmpty(st.getPname()) ? "" : (Common.isEmpty(st.getPname().getPm()) ? "" : st.getPname().getPm()));
 	                    out.put("t12", st.getAccepter());
 	                    out.put("t13", st.getDescription());
-	                    out.put("t14", Common.isEmpty(st.getSign()) ? "未签名" : "已签名");
-	                    out.put("t15", Common.isEmpty(st.getOthersign()) ? "未签名" : "已签名");
+                    out.put("t14", Common.isEmpty(st.getSign()) ? "未签名" : "已签名");
+                    out.put("t15", isSamePerson(st) ? "/" : (Common.isEmpty(st.getOthersign()) ? "未签名" : "已签名"));
 	                    out.put("t16", Common.isEmpty(st.getPublisher()) ? "" : st.getPublisher().getUserName());
 	                    outlist.add(out);
 	                }
@@ -1161,17 +1161,17 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			ca.orOperator(Criteria.where("financeUser.$id").is(new ObjectId(requestBo.getUserId())));
 		}
 		if (Common.isNotEmpty(requestBo.getItemNo())) {
-			query = query.addCriteria(Criteria.where("newItemNo").regex(requestBo.getItemNo(), "i"));
+			query = query.addCriteria(Criteria.where("newItemNo").regex(Common.escapeExprSpecialWord(requestBo.getItemNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getPurchaseInvoiceNo())) {
-			query = query.addCriteria(Criteria.where("purchaseInvoiceNo").regex(requestBo.getPurchaseInvoiceNo(), "i"));
+			query = query.addCriteria(Criteria.where("purchaseInvoiceNo").regex(Common.escapeExprSpecialWord(requestBo.getPurchaseInvoiceNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getPaymentOrderNo())) {
-			query = query.addCriteria(Criteria.where("paymentOrderNo").regex(requestBo.getPaymentOrderNo(), "i"));
+			query = query.addCriteria(Criteria.where("paymentOrderNo").regex(Common.escapeExprSpecialWord(requestBo.getPaymentOrderNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getPurchaseInvoiceDate())) {
 			query = query
-					.addCriteria(Criteria.where("purchaseInvoiceDate").regex(requestBo.getPurchaseInvoiceDate(), "i"));
+					.addCriteria(Criteria.where("purchaseInvoiceDate").regex(Common.escapeExprSpecialWord(requestBo.getPurchaseInvoiceDate()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getConfirm())) {
 			query = query.addCriteria(Criteria.where("confirm").is(Boolean.valueOf(requestBo.getConfirm())));
@@ -1521,6 +1521,36 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		StockStatistics stockStatistics = this.findOneById(id, StockStatistics.class);
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		Map<String, Object> dataMap = wordGeneralMessage(stockStatistics, user);
+
+		// 出库单号：同一条记录固定不变（由记录自身出库日期 + id 末6位推导，不落库）
+		String recordDate = "";
+		if (Common.isNotEmpty(stockStatistics.getDepotTime()) && stockStatistics.getDepotTime().length() >= 10) {
+			recordDate = stockStatistics.getDepotTime().substring(0, 10).replace("-", "");
+		}
+		String idTail = "";
+		String sid = stockStatistics.getId();
+		if (Common.isNotEmpty(sid) && sid.length() >= 6) {
+			idTail = sid.substring(sid.length() - 6).toUpperCase();
+		}
+		String outboundOrderNo = "CK" + recordDate + idTail;
+		dataMap.put("outboundOrder", outboundOrderNo);
+
+		// 制单人：角色管理模块中“【新】仓库管理员”角色的第一个（正常、未删除、未禁用）用户
+		String makerName = "";
+		try {
+			List<User> warehouseUsers = this.userServiceService.findByRoleName("【新】仓库管理员");
+			if (warehouseUsers != null && !warehouseUsers.isEmpty()
+					&& Common.isNotEmpty(warehouseUsers.get(0).getUserName())) {
+				makerName = warehouseUsers.get(0).getUserName();
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		// 制单人优先用【新】仓库管理员首个正常用户；取不到时回退为登录用户（wordGeneralMessage 已按登录用户写入）
+		if (Common.isNotEmpty(makerName)) {
+			dataMap.put("username", makerName);
+		}
+
 		long allnum = 0;
 		List<Map<String, Object>> stocks = new ArrayList<>();
 		Map<String, Object> stock;
@@ -1643,7 +1673,11 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		dataMap.put("personInCharge",
 				Common.isEmpty(stockStatistics.getPname()) ? "" : stockStatistics.getPname().getName());
 		try {
-			dataMap.put("createDate", Common.getDateYMDHM(stockStatistics.getDepotTime()));
+			if (Common.isNotEmpty(stockStatistics.getDepotTime())) {
+				dataMap.put("createDate", Common.getDateYMDHM(stockStatistics.getDepotTime()));
+			} else {
+				dataMap.put("createDate", "");
+			}
 		} catch (ParseException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
@@ -1767,6 +1801,18 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	}
 
+	/**
+	 * 负责人与领料人是否为同一人（负责人取 personInCharge，为空时取项目 pm）
+	 */
+	private boolean isSamePerson(StockStatistics st) {
+		if (st == null) {
+			return false;
+		}
+		String pic = Common.isNotEmpty(st.getPersonInCharge()) ? st.getPersonInCharge()
+				: (st.getPname() != null ? st.getPname().getPm() : "");
+		return Common.isNotEmpty(pic) && pic.equals(st.getAccepter());
+	}
+
 	@Override
 	public Map<Object, Object> stockStatisticsPickup(StockStatistics stockStatistics, String i) {
 		// 根据stockStatisticsid查询
@@ -1817,6 +1863,16 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 					this.save(s);
 				});
 			} else {
+				// 负责人==领料人：本人签一次即可，不再写复核签名（禁止自己复核自己）
+				if (isSamePerson(st)) {
+					map.put("sign", st.getMysign().getSign());
+					findStockStatisticsToCreateQrcode.forEach(s -> {
+						s.setPickupTime(stockStatistics.getPickupTime());
+						s.setOpenId(stockStatistics.getOpenId());
+						this.save(s);
+					});
+					return map;
+				}
 				// sign不为空，othersign为空的情况下，将form表单中的sign传入othersign，且保存pthersign
 				map.put("sign", st.getMysign().getSign());
 				map.put("othersign", stockStatistics.getSign());
@@ -3316,23 +3372,23 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			ca.orOperator(Criteria.where("pname.$id").is(new ObjectId(requestBo.getPname())));
 		}
 		if (Common.isNotEmpty(requestBo.getItemNo())) {
-			query = query.addCriteria(Criteria.where("newItemNo").regex(requestBo.getItemNo(), "i"));
+			query = query.addCriteria(Criteria.where("newItemNo").regex(Common.escapeExprSpecialWord(requestBo.getItemNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getPurchaseInvoiceNo())) {
-			query = query.addCriteria(Criteria.where("purchaseInvoiceNo").regex(requestBo.getPurchaseInvoiceNo(), "i"));
+			query = query.addCriteria(Criteria.where("purchaseInvoiceNo").regex(Common.escapeExprSpecialWord(requestBo.getPurchaseInvoiceNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getPaymentOrderNo())) {
-			query = query.addCriteria(Criteria.where("paymentOrderNo").regex(requestBo.getPaymentOrderNo(), "i"));
+			query = query.addCriteria(Criteria.where("paymentOrderNo").regex(Common.escapeExprSpecialWord(requestBo.getPaymentOrderNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getPurchaseInvoiceDate())) {
 			query = query
-					.addCriteria(Criteria.where("purchaseInvoiceDate").regex(requestBo.getPurchaseInvoiceDate(), "i"));
+					.addCriteria(Criteria.where("purchaseInvoiceDate").regex(Common.escapeExprSpecialWord(requestBo.getPurchaseInvoiceDate()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getProjectName())) {
-			query = query.addCriteria(Criteria.where("projectName").regex(requestBo.getProjectName(), "i"));
+			query = query.addCriteria(Criteria.where("projectName").regex(Common.escapeExprSpecialWord(requestBo.getProjectName()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getAccepter())) {
-			query = query.addCriteria(Criteria.where("accepter").regex(requestBo.getAccepter(), "i"));
+			query = query.addCriteria(Criteria.where("accepter").regex(Common.escapeExprSpecialWord(requestBo.getAccepter()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getEntryName())) {
 			String[] sas = requestBo.getEntryName().split(",");
@@ -3340,11 +3396,11 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 					.in(Arrays.stream(sas).map(str -> new ObjectId(str)).collect(Collectors.toList())));
 		}
 //		if(Common.isNotEmpty(requestBo.getCustomer())){
-//			query=query.addCriteria(Criteria.where("customer").regex(requestBo.getCustomer(), "i"));
+//			query=query.addCriteria(Criteria.where("customer").regex(Common.escapeExprSpecialWord(requestBo.getCustomer()), "i"));
 //		}
 		if (Common.isNotEmpty(requestBo.getCustomer())) {
 			Query squery = new Query();
-			squery.addCriteria(Criteria.where("name").regex(requestBo.getCustomer(), "i"));
+			squery.addCriteria(Criteria.where("name").regex(Common.escapeExprSpecialWord(requestBo.getCustomer()), "i"));
 			List<NewCustomer> customerList = this.newCustomerService.find(squery, NewCustomer.class);
 			if (!customerList.isEmpty()) {
 				query = query.addCriteria(Criteria.where("newCustomer.$id").in(customerList.stream()
@@ -3359,7 +3415,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			query = query.addCriteria(Criteria.where("confirm").is(Boolean.valueOf(requestBo.getConfirm())));
 		}
 		if (Common.isNotEmpty(requestBo.getSailesInvoiceNo())) {
-			query = query.addCriteria(Criteria.where("sailesInvoiceNo").regex(requestBo.getSailesInvoiceNo(), "i"));
+			query = query.addCriteria(Criteria.where("sailesInvoiceNo").regex(Common.escapeExprSpecialWord(requestBo.getSailesInvoiceNo()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getType())) {
 			if (requestBo.getType().equals("in")) {
@@ -3403,6 +3459,11 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	@Override
 	public List<StockStatistics> findStockStatisticsToCreateQrcode(Pname pname, NewCustomer newcustomer,
 	                                                               String accepter, String depotTime) {
+	    // 关键标识字段全空时，无法定位具体出库批次，直接返回空，避免无条件下拉全表导致 OOM
+	    if (Common.isEmpty(pname) && Common.isEmpty(newcustomer) && Common.isEmpty(accepter)
+	            && Common.isEmpty(depotTime)) {
+	        return new ArrayList<>();
+	    }
 
 	    Query query = new Query();
 	    query.addCriteria(Criteria.where("revoke").is(false));
@@ -3423,7 +3484,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	            depotTime = depotTime.substring(0, 10);
 	        }
 	        // 匹配以 yyyy‑MM‑dd 开头（Mongo字符串字段）
-	        query.addCriteria(Criteria.where("depotTime").regex(depotTime));
+	        query.addCriteria(Criteria.where("depotTime").regex(Common.escapeExprSpecialWord(depotTime)));
 	    }
 
 	    return this.find(query, StockStatistics.class);

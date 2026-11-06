@@ -244,7 +244,7 @@
 
 									</div>
 									<div class="col-sm-12 form-inline" style="margin-bottom: 10px;">
-										<select class="filter-status form-control" id="pageSize">
+										<select class="filter-status form-control" id="pageSize" onchange="return searchBo()">
 											<option value="10" th:selected="${pageSize == 10}">10
 
 
@@ -283,7 +283,8 @@
 												th:text="${sC?.name}"></option>
 										</select> <select multiple
 											class="filter-status form-control selectpicker"
-											id="searchArea" data-max-options="5" title="选择区域">
+											id="searchArea" title="选择区域"
+											data-live-search="true" data-select-all-matching="true">
 											<option th:selected="${requestBo?.searchArea}==${area?.id}"
 												th:each="area:${areas}" th:value="${area?.id}"
 												th:text="${area?.name}"></option>
@@ -470,10 +471,8 @@
 													th:style="${#lists.contains(listColums,'description')}?'':'display:none;'">备注</th>
 												<th class="numeric revoke"
 													th:style="${#lists.contains(listColums,'revoke')}?'':'display:none;'">状态</th>
-												<th class="numeric sign"
-													th:style="${#lists.contains(listColums,'sign')}?'':'display:none;'">签名</th>
-												<th class="numeric othersign"
-													th:style="${#lists.contains(listColums,'othersign')}?'':'display:none;'">复核签名</th>
+												<th class="numeric sign">签名</th>
+												<th class="numeric othersign">复核签名</th>
 												<th class="numeric ssC"
 													th:style="${#lists.contains(listColums,'ssC')}?'':'display:none;'">分类</th>
 												<th class="numeric">操作</th>
@@ -505,7 +504,11 @@
 													<!--													stockStatistics?.stock?.entryName.length() > 15}?${stockStatistics?.stock?.entryName.substring(0,15)}:${stockStatistics?.stock?.entryName}"></td>-->
 
 													<td class="numeric pname" id="pname"
-														th:style="${#lists.contains(listColums,'pname')}?'':'display:none;'">[[${stockStatistics?.pname?.name}]]</td>
+														th:style="${#lists.contains(listColums,'pname')}?'':'display:none;'"><a
+														href="javascript:;" th:if="${stockStatistics?.pname != null}"
+														th:onclick="|return filterByPname('${stockStatistics?.pname?.id}')|"
+														style="color:#2b7de9;cursor:pointer;text-decoration:underline;">[[${stockStatistics?.pname?.name}]]</a><span
+														th:if="${stockStatistics?.pname == null}">--------</span></td>
 													<td class="numeric supplier" id="supplier"
 														th:style="${#lists.contains(listColums,'supplier')}?'':'display:none;'">
 														<a href="javascript:;"
@@ -665,8 +668,9 @@
 													<td class="numeric othersign" id="othersign"
 														th:style="${#lists.contains(listColums,'othersign')}?'':'display:none;'">
 														<label th:if="${stockStatistics.depotTime!=null}"
-														th:style="${stockStatistics?.othersign ==null}?'color:red':'color:green'"
-														th:text="${stockStatistics?.othersign ==null}?'未签名':'已签名'"></label>
+														th:with="effPic=${stockStatistics?.personInCharge != null ? stockStatistics?.personInCharge : stockStatistics?.pname?.pm}"
+														th:style="${(effPic != null and effPic == stockStatistics?.accepter)} ? 'color:#999' : (${stockStatistics?.othersign == null} ? 'color:red' : 'color:green')"
+														th:text="${(effPic != null and effPic == stockStatistics?.accepter)} ? '/' : (${stockStatistics?.othersign == null} ? '未签名' : '已签名')"></label>
 													</td>
 													<td class="numeric ssC" id="ssC"
 														th:style="${#lists.contains(listColums,'ssC')}?'':'display:none;'">[[${stockStatistics?.stock?.systemClassification?.name}]]</td>
@@ -715,8 +719,8 @@
 																</button>
 															</shiro:hasPermission>
 
-														</th:block> <th:block
-															th:if="${(stockStatistics?.revoke == false || stockStatistics?.sign!='one') && !stockStatistics?.confirm}">
+														</th:block> 													<th:block
+														th:if="${(stockStatistics?.revoke == false || stockStatistics?.sign!='one') && !stockStatistics?.confirm && stockStatistics.id == firstOutboundId}">
 															<button class="btn btn-default btn-sm"
 																th:if="${stockStatistics.depotTime!=null}"
 																th:id="|outbound${stockStatistics?.id}|" title="生成出库单"
@@ -751,7 +755,7 @@
 
 
 										<shiro:hasPermission name="stockStatistics:edit">
-											<thead class="cf">
+											<tfoot class="cf">
 												<tr>
 													<th class="numeric">合计</th>
 
@@ -826,15 +830,13 @@
 														th:style="${#lists.contains(listColums,'description')}?'':'display:none;'"></th>
 													<th class="numeric revoke"
 														th:style="${#lists.contains(listColums,'revoke')}?'':'display:none;'"></th>
-													<th class="numeric sign"
-														th:style="${#lists.contains(listColums,'sign')}?'':'display:none;'"></th>
-													<th class="numeric othersign"
-														th:style="${#lists.contains(listColums,'othersign')}?'':'display:none;'"></th>
+													<th class="numeric sign"></th>
+													<th class="numeric othersign"></th>
 													<th class="numeric ssC"
 														th:style="${#lists.contains(listColums,'ssC')}?'':'display:none;'"></th>
 													<th class="numeric"></th>
 												</tr>
-											</thead>
+											</tfoot>
 
 										</shiro:hasPermission>
 
@@ -1013,6 +1015,8 @@
 	<div th:replace="public/public_js::validator"></div>
 	<script th:src="@{/assets/js/select/bootstrap-select.js}"
 		type="text/javascript"></script>
+	<script th:src="@{/assets/js/select/select-all-matching.js}"
+		type="text/javascript"></script>
 	<script type="text/javascript" th:inline="javascript">
 		function setProjectName(o) {
 			$("#projectName").val(o)
@@ -1020,6 +1024,14 @@
 
 		function setbatchProjectName(o) {
 			$("#batchprojectName").val(o)
+		}
+		// 点击列表中的“项目名称(新)”→ 仅按该项目过滤，快速查看该项目下所有记录
+		function filterByPname(id) {
+			if (!id) return false;
+			var size = $("#pageSize").val() || 10;
+			window.location.href = "stockStatisticss?pageNo=1&pageSize="
+					+ encodeURIComponent(size) + "&pname=" + encodeURIComponent(id);
+			return false;
 		}
 		function isEmpty(value) {
 			return value === "" || value === undefined || value === null;

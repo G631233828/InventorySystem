@@ -37,6 +37,7 @@ import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.domain.Sort.Order;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -275,10 +276,12 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 		Criteria ca = new Criteria();
 //		query.addCriteria(Criteria.where("isDelete").is(false));
 		if (Common.isNotEmpty(requestBo.getName())) {
-			query = query.addCriteria(Criteria.where("name").regex(requestBo.getName(), "i"));
+			query = query.addCriteria(
+					Criteria.where("name").regex(Common.escapeExprSpecialWord(requestBo.getName()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getEntryName())) {
-			query = query.addCriteria(Criteria.where("entryName").regex(requestBo.getEntryName(), "i"));
+			query = query.addCriteria(Criteria.where("entryName")
+					.regex(Common.escapeExprSpecialWord(requestBo.getEntryName()), "i"));
 		}
 		if (Common.isNotEmpty(requestBo.getModel())) {
 			query = query.addCriteria(
@@ -1115,16 +1118,24 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 		Map<String, List<Stock>> stocks = list.stream().collect(Collectors.groupingBy(stock -> fetchGroupKey(stock)));
 
 		for (String key : stocks.keySet()) {
-			// 区域，设备名称和型号相同的库存量总和
+			// 区域+设备名称(去后缀)+型号 相同的记录合并为一行，数量累加（仅跨单价合并）
 			if (Common.isNotEmpty(key)) {
-				Double sums = stocks.get(key).stream().mapToDouble(Stock::getInventory).sum();
-				String[] ss = key.split("<<");
+				List<Stock> group = stocks.get(key);
+				Double sums = group.stream().mapToDouble(Stock::getInventory).sum();
+				String[] ss = key.split("<<<");
 				String area = ss[0];
 				String name = ss[1];
 				String model = Common.isNotEmpty(ss[2]) ? ss[2] : "";
-				String price = ss[3];
-				String unit = Common.isNotEmpty(stocks.get(key).get(0).getUnit())
-						? stocks.get(key).get(0).getUnit().getName()
+
+				// 合并后单价可能有多值（同区域同名同型号但采购单价不同），用"/"拼接展示
+				String price = group.stream()
+						.map(s -> Common.isNotEmpty(s.getPrice()) ? s.getPrice() : "")
+						.filter(p -> Common.isNotEmpty(p))
+						.distinct().collect(Collectors.joining("/"));
+				if (Common.isEmpty(price)) price = "";
+
+				String unit = Common.isNotEmpty(group.get(0).getUnit())
+						? group.get(0).getUnit().getName()
 						: "单位空";
 
 				HSSFRow row = sheet.createRow(j + 1);
@@ -1165,11 +1176,17 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 	 * @return
 	 */
 	private String fetchGroupKey(Stock stock) {
-		String areaname = Common.isNotEmpty(stock.getArea().getName()) ? stock.getArea().getName() : "区域空";
+		// 合并键：区域 + 设备名称(去后缀) + 型号。
+		// 按区域拆开（同名同型号跨区域保留为不同行）；仅在"同区域+同名+同型号、只是单价不同"时合并为一行并累加数量。
+		String areaname = (stock.getArea() != null && Common.isNotEmpty(stock.getArea().getName()))
+				? stock.getArea().getName() : "";
 		String name = Common.isNotEmpty(stock.getName()) ? stock.getName() : "设备名为空";
+		// 忽略入库类型后缀，使"正常/退回入库/赠送/退回"的同名同型号记录合并为一行。
+		// 后缀可能以全角（）或半角()包围，且含「退回入库」「赠送」「退回」三种形态，统一从末尾剥离（"退货"退款不在范围内，不处理）。
+		name = name.replaceAll("\\s*[（(](退回入库|赠送|退回)[）)]\\s*$", "");
+		if (Common.isEmpty(name)) name = "设备名为空";
 		String model = Common.isNotEmpty(stock.getModel()) ? stock.getModel() : "设备型号为空";
-		String price = Common.isNotEmpty(stock.getPrice()) ? stock.getPrice() : "单价没填写";
-		return areaname + "<<" + name + "<<" + model + "<<" + price;
+		return areaname + "<<<" + name + "<<<" + model;
 	}
 
 	/**
@@ -1244,6 +1261,15 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 	 */
 	@Override
 	public void preStockToStock(PreStock preStock, Double actnum) {
+		String preStockId = preStock.getId();
+		// 防重复入库：原子 CAS 抢占（status 1->9 处理中）。并发下仅一个请求能成功抢占，其余返回 null 被拒；
+		// 串行分批入库（上次部分入库后 status 恢复为 1）仍可再次进入，不破坏分批业务。
+		Query claimQuery = new Query(Criteria.where("_id").is(preStockId).and("status").is(1));
+		Update claimUpdate = new Update().set("status", 9);
+		if (this.preStockService.findAndModify(claimQuery, claimUpdate, PreStock.class) == null) {
+			throw new RuntimeException("该预入库单正在处理中或已完成，请勿重复提交");
+		}
+		try {
 		String areaId = preStock.getArea().getId();
 		String name = preStock.getName();
 		String model = preStock.getModel();
@@ -1349,9 +1375,22 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 		if (estimatedInventoryQuantity - actualReceiptQuantity <= 1e-9) {
 			// 实际入库量≥预计量(含少量超收)即视为入库完成
 			preStock.setStatus(2);
+		} else {
+			// 部分入库：恢复为待入库，允许下一批次继续入库（同时覆盖 CAS 临时状态 9）
+			preStock.setStatus(1);
 		}
 		preStock.setActualReceiptQuantity(actualReceiptQuantity);
 		this.preStockService.saveOrUpdate(preStock);
+		} catch (Exception e) {
+			// 异常兜底：将处理中状态(9)恢复为待入库(1)，避免单据卡死
+			try {
+				Query rbQuery = new Query(Criteria.where("_id").is(preStockId).and("status").is(9));
+				Update rbUpdate = new Update().set("status", 1);
+				this.preStockService.updateFirst(rbQuery, rbUpdate, PreStock.class);
+			} catch (Exception ignore) {
+			}
+			throw new RuntimeException(e);
+		}
 	}
 
 	@Override

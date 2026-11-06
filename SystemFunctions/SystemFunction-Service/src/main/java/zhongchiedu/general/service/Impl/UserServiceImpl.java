@@ -1,5 +1,6 @@
 package zhongchiedu.general.service.Impl;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -7,6 +8,7 @@ import java.util.stream.Collectors;
 import org.bson.types.ObjectId;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
@@ -282,5 +284,22 @@ public class UserServiceImpl extends GeneralServiceImpl<User> implements UserSer
 		List<User> users = this.findUserInIds(ids);
 		return users;
 	}
-	
+
+	@Override
+	public List<User> findByRoleName(String roleName) {
+		Role role = this.roleService.findRoleByRoleName(roleName);
+		if (role == null) {
+			return new ArrayList<>();
+		}
+		Query query = new Query();
+		query.addCriteria(Criteria.where("role.$id").is(new ObjectId(role.getId())));
+		// 排除已删除、已禁用的用户（只取正常用户）
+		query.addCriteria(Criteria.where("isDelete").is(false));
+		query.addCriteria(Criteria.where("isDisable").is(false));
+		// 按创建时间升序，保证“取第一个”稳定（最早创建的正常用户排最前）
+		query.with(new Sort(Sort.Direction.ASC, "createTime"));
+		List<User> list = this.find(query, User.class);
+		return list;
+	}
+
 }

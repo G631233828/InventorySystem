@@ -41,7 +41,6 @@ import zhongchiedu.wx.config.WxMpProperties;
 
 @Controller
 @RequestMapping("/wechatrp")
-@CrossOrigin
 @Slf4j
 public class SignInController {
 

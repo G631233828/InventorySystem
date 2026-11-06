@@ -41,6 +41,22 @@
                 </label>
             </div>
         </div>
+        <div class="row" style="margin-top:8px;">
+            <div class="col-lg-12 ">
+                <label class="col-lg-3  text-info ">项目名称：
+                    <input onchange="return getitem('it1')" name="item" type="checkbox" class="numeric" value="pname">
+                </label>
+                <label class="col-lg-3  text-info ">客户：
+                    <input onchange="return getitem('it2')" name="item" type="checkbox" class="numeric" value="newCustomer">
+                </label>
+                <label class="col-lg-3  text-info ">领料人：
+                    <input onchange="return getitem('it3')" name="item" type="checkbox" class="numeric" value="accepter">
+                </label>
+                <label class="col-lg-3  text-info ">发布人：
+                    <input onchange="return getitem('it4')" name="item" type="checkbox" class="numeric" value="publisher">
+                </label>
+            </div>
+        </div>
     </div>
 
     <div class="form-group" id="it8" style="display: none;">
@@ -61,6 +77,51 @@
             <div class="col-lg-8 ">
                 <input type="text" class="form-control"
                        name="description" id="_it7">
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group" id="it1" style="display: none;">
+        <div class="row">
+            <label class="col-lg-3  text-info " >项目名称：</label>
+            <div class="col-lg-8 ">
+                <select class="form-control" name="pnameid" id="_it1">
+                    <option value="">--请选择项目名称--</option>
+                    <option th:each="pname:${pnames}" th:value="${pname?.id}" th:text="${pname?.name}"></option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group" id="it2" style="display: none;">
+        <div class="row">
+            <label class="col-lg-3  text-info " >客户：</label>
+            <div class="col-lg-8 ">
+                <select class="form-control" name="newCustomerid" id="_it2">
+                    <option value="">--请选择客户--</option>
+                    <option th:each="customer:${customers}" th:value="${customer?.id}" th:text="${customer?.name}"></option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group" id="it3" style="display: none;">
+        <div class="row">
+            <label class="col-lg-3  text-info " >领料人：</label>
+            <div class="col-lg-8 ">
+                <input type="text" class="form-control" name="accepter" id="_it3">
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group" id="it4" style="display: none;">
+        <div class="row">
+            <label class="col-lg-3  text-info " >发布人：</label>
+            <div class="col-lg-8 ">
+                <select class="form-control" name="publisherid" id="_it4">
+                    <option value="">--请选择发布人--</option>
+                    <option th:each="pbr:${publishers}" th:value="${pbr?.id}" th:text="${pbr?.userName}"></option>
+                </select>
             </div>
         </div>
     </div>

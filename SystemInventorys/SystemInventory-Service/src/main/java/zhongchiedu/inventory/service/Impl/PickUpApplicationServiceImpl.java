@@ -75,7 +75,7 @@ public class PickUpApplicationServiceImpl extends GeneralServiceImpl<PickUpAppli
 	@Override
 	@SystemServiceLog(description = "获取所有待出库信息")
 	public Pagination<PickUpApplication> findpagination(Integer pageNo, Integer pageSize, String searchArea,
-			String status, String pnameid, String customerid, String stockid, String modelid,String publisherid,String searchModel,String searchStock) {
+			String status, String pnameid, String customerid, String stockid, String modelid,String publisherid,String searchModel,String searchStock,String searchManager,String searchAccepter) {
 		// 分页查询数据
 		Pagination<PickUpApplication> pagination = null;
 		List<ObjectId> modelIds = new ArrayList<>();
@@ -132,6 +132,12 @@ public class PickUpApplicationServiceImpl extends GeneralServiceImpl<PickUpAppli
 			if (!orCriteriaList.isEmpty()) {
 				Criteria orCriteria = new Criteria().andOperator(orCriteriaList.toArray(new Criteria[0]));
 				query.addCriteria(orCriteria);
+			}
+			if (Common.isNotEmpty(searchManager)) {
+				query = query.addCriteria(Criteria.where("personInCharge").regex(Common.escapeExprSpecialWord(searchManager)));
+			}
+			if (Common.isNotEmpty(searchAccepter)) {
+				query = query.addCriteria(Criteria.where("accepter").regex(Common.escapeExprSpecialWord(searchAccepter)));
 			}
 			query.addCriteria(Criteria.where("isDisable").is(false));
 			query.addCriteria(Criteria.where("isDelete").is(false));

@@ -284,6 +284,14 @@ public class PreStockController {
 					+ URLEncoder.encode(search, "UTF-8") + "&searchArea=" + searchArea + "&status=" + status + "&ssC="
 					+ ssC;
 		}
+		// 单价为零时，设备名称必须带括号（）以区分有单价的同类产品
+		String priceNameErr = checkPriceZeroRequiresBracket(getpreStock.getPrice(), getpreStock.getName());
+		if (priceNameErr != null) {
+			attr.addFlashAttribute("errorMsg", priceNameErr);
+			return "redirect:/preStocks?pageNo=" + pageNo + "&pageSize=" + pageSize + "&search="
+					+ URLEncoder.encode(search, "UTF-8") + "&searchArea=" + searchArea + "&status=" + status + "&ssC="
+					+ ssC;
+		}
 
 		User suser = (User) session.getAttribute(Contents.USER_SESSION);
 		preStock.setHandler(suser);
@@ -612,6 +620,11 @@ public class PreStockController {
 			if (batchNum <= 0) {
 				return new BasicDataResult(400, "第" + (i + 1) + "条入库数量必须大于0", "");
 			}
+			// 单价为零时，设备名称必须带括号（）以区分有单价的同类产品
+			String priceNameErr = checkPriceZeroRequiresBracket(preStock.getPrice(), preStock.getName());
+			if (priceNameErr != null) {
+				return new BasicDataResult(400, "第" + (i + 1) + "条：" + priceNameErr, "");
+			}
 			preStock.setHandler(user);
 			PreStock stock = new PreStock();
 			stock.setId(preStock.getId());
@@ -734,6 +747,34 @@ public class PreStockController {
 //		return new BasicDataResult(200, "修改统计数据成功", "");
 //
 //	}
+
+	/**
+	 * 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品。
+	 * @param price 单价字符串（PreStock.price）
+	 * @param name  设备名称（PreStock.name）
+	 * @return 错误提示信息；为 null 表示校验通过
+	 */
+	private static String checkPriceZeroRequiresBracket(String price, String name) {
+		boolean priceZero;
+		if (price == null || price.trim().isEmpty()) {
+			priceZero = true; // 单价空视为零
+		} else {
+			try {
+				priceZero = Double.parseDouble(price.trim()) == 0.0;
+			} catch (NumberFormatException e) {
+				priceZero = false; // 非数字不在此拦截，交由后续流程处理
+			}
+		}
+		if (!priceZero) {
+			return null;
+		}
+		boolean hasBracket = name != null
+				&& (name.contains("（") || name.contains("(") || name.contains("）") || name.contains(")"));
+		if (!hasBracket) {
+			return "单价为零时，设备名称必须带括号（）以区分有单价的同类产品！";
+		}
+		return null;
+	}
 
 	public static void main(String[] args) {
 		StringBuilder errorMsg = new StringBuilder();

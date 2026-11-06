@@ -1,0 +1,7 @@
+# Maven 构建产物
+target/
+*.class
+*.log
+
+# AI 生成的临时构建产物（junk，非源码）
+ai-output/scratch/

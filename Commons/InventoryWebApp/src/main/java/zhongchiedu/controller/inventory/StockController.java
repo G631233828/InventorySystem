@@ -317,9 +317,16 @@ public class StockController {
 	@PostMapping("/stock")
 	@RequiresPermissions(value = "stock:add")
 	@SystemControllerLog(description = "添加设备")
-	public String addUser(@ModelAttribute("stock") Stock stock, HttpSession session)
+	public String addUser(@ModelAttribute("stock") Stock stock, HttpSession session, RedirectAttributes attr)
 
 			throws UnsupportedEncodingException {
+		// 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品
+		String priceCheck = checkPriceZeroRequiresBracket(stock.getPrice(), stock.getName());
+		if (priceCheck != null) {
+			attr.addFlashAttribute("errorMsg", priceCheck);
+			attr.addFlashAttribute("stock", stock);
+			return "redirect:/stock";
+		}
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		stock.setPublisher(user);// 发布人
 		this.stockService.saveOrUpdate(stock);
@@ -354,7 +361,14 @@ public class StockController {
 	@PutMapping("/stock")
 	@RequiresPermissions(value = "stock:edit")
 	@SystemControllerLog(description = "修改设备")
-	public String edit(@ModelAttribute("stock") Stock stock, HttpSession session) throws UnsupportedEncodingException {
+	public String edit(@ModelAttribute("stock") Stock stock, HttpSession session, RedirectAttributes attr) throws UnsupportedEncodingException {
+		// 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品
+		String priceCheck = checkPriceZeroRequiresBracket(stock.getPrice(), stock.getName());
+		if (priceCheck != null) {
+			attr.addFlashAttribute("errorMsg", priceCheck);
+			attr.addFlashAttribute("stock", stock);
+			return "redirect:/stock" + (stock.getId() != null ? stock.getId() : "");
+		}
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		stock.setPublisher(user);// 发布人
 		Integer pageNo = (Integer) session.getAttribute("pageNo");
@@ -955,6 +969,34 @@ public class StockController {
 		 
 		 
 		return new BasicDataResult(200, "修改数据成功", "");
+	}
+
+	/**
+	 * 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品。
+	 * @param price 单价字符串（Stock.price）
+	 * @param name  设备名称（Stock.name）
+	 * @return 错误提示信息；为 null 表示校验通过
+	 */
+	private static String checkPriceZeroRequiresBracket(String price, String name) {
+		boolean priceZero;
+		if (price == null || price.trim().isEmpty()) {
+			priceZero = true; // 单价空视为零
+		} else {
+			try {
+				priceZero = Double.parseDouble(price.trim()) == 0.0;
+			} catch (NumberFormatException e) {
+				priceZero = false; // 非数字不在此拦截，交由后续流程处理
+			}
+		}
+		if (!priceZero) {
+			return null;
+		}
+		boolean hasBracket = name != null
+				&& (name.contains("（") || name.contains("(") || name.contains("）") || name.contains(")"));
+		if (!hasBracket) {
+			return "单价为零时，设备名称必须带括号（）以区分有单价的同类产品！";
+		}
+		return null;
 	}
 	
 	

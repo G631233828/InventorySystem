@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>入库登记 · 微信端</title>
+<link rel="stylesheet" href="assets/css/weui.css">
+<link rel="stylesheet" href="assets/css/myweui.css">
+<link rel="stylesheet" href="assets/css/weuix.css">
+<link rel="stylesheet" href="assets/css/wx-theme.css">
+<style>
+  .lbl{font-size:14px;color:var(--wx-text);font-weight:500;}
+  .hint{font-size:12px;color:var(--wx-sub);margin-top:2px;}
+</style>
+</head>
+<body>
+<div class="weui-tab">
+  <div class="weui-tab__panel page-bg">
+
+    <div class="page-hd">
+      <h1 class="page-hd-title">📥 入库登记</h1>
+      <p class="page-hd-desc">预入库转库存</p>
+    </div>
+
+    <form>
+      <div class="weui-cells">
+        <div class="weui-cell">
+          <div class="weui-cell__bd">
+            <label class="lbl">商品名称</label>
+            <p class="hint">小熊尼奥 益智积木</p>
+          </div>
+        </div>
+        <div class="weui-cell">
+          <div class="weui-cell__bd">
+            <label class="lbl">归属区域</label>
+            <select style="margin-top:8px">
+              <option>华东仓 / A 区</option>
+              <option>华东仓 / B 区</option>
+              <option>华北仓 / C 区</option>
+            </select>
+          </div>
+        </div>
+        <div class="weui-cell">
+          <div class="weui-cell__bd">
+            <label class="lbl">货架位置</label>
+            <input class="weui-input" type="text" value="A-03-2" style="margin-top:8px">
+          </div>
+        </div>
+        <div class="weui-cell">
+          <div class="weui-cell__bd">
+            <label class="lbl">预计入库数量</label>
+            <p class="hint">预入库单登记量：10</p>
+          </div>
+        </div>
+        <div class="weui-cell">
+          <div class="weui-cell__bd">
+            <label class="lbl">实际入库数量 <span style="color:var(--wx-danger)">*</span></label>
+            <input class="weui-input" type="number" placeholder="请输入实际到货数量" style="margin-top:8px">
+            <p class="hint">实际 ≥ 预计 将自动标记入库完成</p>
+          </div>
+        </div>
+        <div class="weui-cell">
+          <div class="weui-cell__bd">
+            <label class="lbl">备注</label>
+            <textarea class="weui-input" rows="3" placeholder="选填：外包装完好 / 部分破损…" style="margin-top:8px"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:6px 12px 16px">
+        <a href="javascript:;" class="weui-btn weui-btn_primary">✓ 确认入库</a>
+        <a href="javascript:history.back()" class="weui-btn" style="background:#fff;color:var(--wx-sub);border:1px solid var(--wx-border);border-radius:24px;margin-top:10px">取消</a>
+      </div>
+    </form>
+
+  </div>
+
+  <div class="weui-tabbar">
+    <a href="index.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">🏠</span></div><p class="weui-tabbar__label">首页</p></a>
+    <a href="list.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">📋</span></div><p class="weui-tabbar__label">业务</p></a>
+    <a href="index.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">👤</span></div><p class="weui-tabbar__label">我的</p></a>
+  </div>
+</div>
+</body>
+</html>

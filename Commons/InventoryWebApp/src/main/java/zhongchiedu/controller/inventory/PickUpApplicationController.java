@@ -17,6 +17,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import java.text.SimpleDateFormat;
+import java.util.Collections;
+
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -122,6 +125,8 @@ public class PickUpApplicationController {
 			@RequestParam(value = "searchArea", defaultValue = "") String searchArea,
 			@RequestParam(value = "searchModel", defaultValue = "") String searchModel,
 			@RequestParam(value = "searchStock", defaultValue = "") String searchStock,
+			@RequestParam(value = "searchManager", defaultValue = "") String searchManager,
+			@RequestParam(value = "searchAccepter", defaultValue = "") String searchAccepter,
 			@ModelAttribute("errorMsg") String errorMsg) {
 
 		
@@ -139,7 +144,7 @@ public class PickUpApplicationController {
 //		this.redisTemplate.opsForValue().set("projectNames", projects);
 		
 		Pagination<PickUpApplication> pagination = this.pickUpApplicationService.findpagination(pageNo, pageSize,
-				 searchArea, status,pnameid,customerid,stockid,modelid,publisherid,searchModel,searchStock);
+				 searchArea, status,pnameid,customerid,stockid,modelid,publisherid,searchModel,searchStock,searchManager,searchAccepter);
 		
 		List<Pname> pnames = (List<Pname>) this.redisTemplate.opsForValue().get("allpname");
 		if (Common.isNotEmpty(pnames)) {
@@ -222,6 +227,8 @@ public class PickUpApplicationController {
 		model.addAttribute("pickpageSize", pageSize);
 		model.addAttribute("picksearchArea", searchArea);
 		model.addAttribute("pickstatus", status);
+		model.addAttribute("searchManager", searchManager);
+		model.addAttribute("searchAccepter", searchAccepter);
 		model.addAttribute("errorMsg", errorMsg);
 		session.setAttribute("selectcustomer", customerid);
 		session.setAttribute("selectpname", pnameid);
@@ -230,6 +237,8 @@ public class PickUpApplicationController {
 		session.setAttribute("searchArea", searchArea);
 		session.setAttribute("searchModel", searchModel);
 		session.setAttribute("searchStock", searchStock);
+		session.setAttribute("searchManager", searchManager);
+		session.setAttribute("searchAccepter", searchAccepter);
 		session.setAttribute("pickpageNo", pageNo);
 		session.setAttribute("pickpageSize", pageSize);
 		session.setAttribute("picksearchArea", searchArea);
@@ -470,6 +479,8 @@ public class PickUpApplicationController {
 		session.removeAttribute("pageSize");
 		session.removeAttribute("search");
 		session.removeAttribute("searchArea");
+		session.removeAttribute("searchManager");
+		session.removeAttribute("searchAccepter");
 		return "redirect:/pickUpApplications";
 
 	}
@@ -844,7 +855,12 @@ public class PickUpApplicationController {
 	                                           @RequestParam(value = "stockid", defaultValue = "") String stockid,
 	                                           @RequestParam(value = "description",required = false,defaultValue = "")String description,
 	                                           // =========新增接收项目经理参数=========
-	                                           @RequestParam(value = "personInCharge",required = false,defaultValue = "") String personInCharge
+	                                           @RequestParam(value = "personInCharge",required = false,defaultValue = "") String personInCharge,
+	                                           // =========新增：批量修改 项目名称/客户/领料人/发布人=========
+	                                           @RequestParam(value = "pnameid",required = false,defaultValue = "") String pnameid,
+	                                           @RequestParam(value = "newCustomerid",required = false,defaultValue = "") String newCustomerid,
+	                                           @RequestParam(value = "publisherid",required = false,defaultValue = "") String publisherid,
+	                                           @RequestParam(value = "accepter",required = false,defaultValue = "") String accepter
 	) {
 	    List<String> array = Arrays.asList(stockid.split(","));
 	    for (String id : array) {
@@ -858,6 +874,25 @@ public class PickUpApplicationController {
 	        // =========新增：项目经理赋值=========
 	        if(Common.isNotEmpty(personInCharge)){
 	            p.setPersonInCharge(personInCharge);
+	        }
+	        // =========新增：批量修改 项目名称/客户/领料人/发布人=========
+	        if(Common.isNotEmpty(pnameid)){
+	            Pname pn = new Pname();
+	            pn.setId(pnameid);
+	            p.setPname(pn);
+	        }
+	        if(Common.isNotEmpty(newCustomerid)){
+	            NewCustomer nc = new NewCustomer();
+	            nc.setId(newCustomerid);
+	            p.setNewCustomer(nc);
+	        }
+	        if(Common.isNotEmpty(publisherid)){
+	            User pub = new User();
+	            pub.setId(publisherid);
+	            p.setPublisher(pub);
+	        }
+	        if(Common.isNotEmpty(accepter)){
+	            p.setAccepter(accepter);
 	        }
 	        this.pickUpApplicationService.saveOrUpdate(p);
 	    }
@@ -895,6 +930,55 @@ public class PickUpApplicationController {
 	    // service方法：根据id列表查询PickUpApplication，提取pname，去重返回
 	    List<Pname> pnameList = pickUpApplicationService.findDistinctPnameByPickIds(idList);
 	    return new BasicDataResult().build(200,"success",pnameList);
+	}
+
+	/**
+	 * 预出库重复出库提醒：查询已出库(status=2)且 项目/客户/设备/数量 相同的历史记录，返回其日期
+	 * 命中后仅提醒、不拦截（前端确认可继续保存）
+	 */
+	@RequestMapping(value = "/pickUpApplication/checkDuplicateOutbound", method = RequestMethod.POST)
+	@ResponseBody
+	public BasicDataResult checkDuplicateOutbound(
+			@RequestParam(required = false, defaultValue = "") String pnameId,
+			@RequestParam(required = false, defaultValue = "") String newCustomerId,
+			@RequestParam(required = false, defaultValue = "") String stockId,
+			@RequestParam(required = false, defaultValue = "") String estimatedIssueQuantity,
+			@RequestParam(required = false, defaultValue = "") String excludeId) {
+		Query query = new Query();
+		if (Common.isNotEmpty(pnameId)) {
+			query.addCriteria(Criteria.where("pname.$id").is(new ObjectId(pnameId)));
+		}
+		if (Common.isNotEmpty(newCustomerId)) {
+			query.addCriteria(Criteria.where("newCustomer.$id").is(new ObjectId(newCustomerId)));
+		}
+		if (Common.isNotEmpty(stockId)) {
+			query.addCriteria(Criteria.where("stock.$id").is(new ObjectId(stockId)));
+		}
+		Double qty = null;
+		try {
+			qty = Double.parseDouble(estimatedIssueQuantity);
+		} catch (Exception e) {
+		}
+		if (qty != null) {
+			query.addCriteria(Criteria.where("estimatedIssueQuantity").is(qty));
+		}
+		query.addCriteria(Criteria.where("status").is(2)); // 已出库
+		if (Common.isNotEmpty(excludeId)) {
+			query.addCriteria(Criteria.where("id").ne(excludeId));
+		}
+		List<PickUpApplication> list = this.pickUpApplicationService.find(query, PickUpApplication.class);
+		if (list == null || list.isEmpty()) {
+			return new BasicDataResult().build(200, "无重复出库记录", "");
+		}
+		List<String> dates = new ArrayList<String>();
+		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+		for (PickUpApplication p : list) {
+			if (p.getCreateTime() != null) {
+				dates.add(sdf.format(p.getCreateTime()));
+			}
+		}
+		Collections.sort(dates);
+		return new BasicDataResult().build(200, "发现重复出库记录", String.join("、", dates));
 	}
 	
 	

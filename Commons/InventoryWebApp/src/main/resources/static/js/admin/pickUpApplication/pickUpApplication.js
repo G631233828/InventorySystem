@@ -102,6 +102,67 @@ jQuery.validator.addMethod("lessThanRemaining", function(value, element) {
 				remote: a + "当前出库数量有误，请检查库存！"
 			},
 		},
+		submitHandler: function(form) {
+			// 已确认重复仍要保存 -> 解除校验绑定后原生提交，避免递归
+			if ($("#pickUpApplicationForm").data("dupConfirmed")) {
+				$("#pickUpApplicationForm").off("submit");
+				form.submit();
+				return;
+			}
+			var pnameId = $("#number-multiple1").val();
+			var newCustomerId = $("#number-multiple2").val();
+			var stockId = $("#number-multiple").val();
+			var qty = $("#estimatedIssueQuantity").val();
+			if ($.isArray(pnameId)) pnameId = pnameId[0];
+			if ($.isArray(newCustomerId)) newCustomerId = newCustomerId[0];
+			if ($.isArray(stockId)) stockId = stockId[0];
+			// 关键信息缺失则直接提交（无法比对）
+			if (!pnameId || !newCustomerId || !stockId || !qty) {
+				$("#pickUpApplicationForm").data("dupConfirmed", true);
+				$("#pickUpApplicationForm").off("submit");
+				form.submit();
+				return;
+			}
+			$.ajax({
+				type: "POST",
+				url: getRootPath() + "/pickUpApplication/checkDuplicateOutbound",
+				data: {
+					pnameId: pnameId,
+					newCustomerId: newCustomerId,
+					stockId: stockId,
+					estimatedIssueQuantity: qty,
+					excludeId: $('input[name="id"]').val() || ""
+				},
+				dataType: "json",
+				success: function(res) {
+					if (res.data && res.data.length > 0) {
+						swal({
+							title: "重复出库提醒",
+							text: "以下日期已出过相同项目、相同客户、相同设备和数量：\n" + res.data,
+							type: "warning",
+							showCancelButton: true,
+							confirmButtonText: "仍然保存",
+							cancelButtonText: "取消"
+						}, function(confirm) {
+							if (confirm) {
+								$("#pickUpApplicationForm").data("dupConfirmed", true);
+								$("#pickUpApplicationForm").submit();
+							}
+						});
+					} else {
+						$("#pickUpApplicationForm").data("dupConfirmed", true);
+						$("#pickUpApplicationForm").off("submit");
+						form.submit();
+					}
+				},
+				error: function() {
+					// 查重异常不阻断保存
+					$("#pickUpApplicationForm").data("dupConfirmed", true);
+					$("#pickUpApplicationForm").off("submit");
+					form.submit();
+				}
+			});
+		},
 		foucusCleanup: true,
 	});
 	

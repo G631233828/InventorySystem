@@ -24,6 +24,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
@@ -81,6 +82,17 @@ public class StockStatisticsController {
 
 
 	private @Autowired PnameServiceImpl pnameService;
+
+	/**
+	 * 自动去除所有入参字符串的前后空格，覆盖本模块全部搜索功能（列表分页、各导出入口
+	 * 以及 RequestBo / 单体 @RequestParam 字符串参数），避免用户输入首尾空格导致
+	 * 关键字/范围检索匹配不到数据。空字符串统一转为 null，与既有 isEmpty 判定一致。
+	 */
+	@InitBinder
+	public void initBinder(WebDataBinder binder) {
+		binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));
+	}
+
 	@GetMapping("stockStatisticss")
 	@RequiresPermissions(value = "stockStatistics:list")
 	@SystemControllerLog(description = "查询库存统计")
@@ -118,6 +130,14 @@ public class StockStatisticsController {
 //				start, end, type, id, searchArea, searchAgent,userId,revoke,confirm,ssC);
 		Pagination<StockStatistics> pagination = this.stockStatisticsService.findpagination(pageNo,pageSize,requestBo);
 		model.addAttribute("pageList", pagination);
+		// 仅在第一条已出库记录上显示“生成出库单/出库二维码”按钮，避免每行重复
+		String firstOutboundId = "";
+		if (pagination != null && pagination.getDatas() != null) {
+			for (StockStatistics ss : pagination.getDatas()) {
+				if (ss.getDepotTime() != null) { firstOutboundId = ss.getId(); break; }
+			}
+		}
+		model.addAttribute("firstOutboundId", firstOutboundId);
 //		double sum = pagination.getDatas().stream().mapToDouble(StockStatistics::getInprice).sum();
 //		model.addAttribute("sum", sum);
 //		List<StockStatistics> datas = pagination.getDatas();

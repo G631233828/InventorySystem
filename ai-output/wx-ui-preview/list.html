@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>库存列表 · 微信端</title>
+<link rel="stylesheet" href="assets/css/weui.css">
+<link rel="stylesheet" href="assets/css/myweui.css">
+<link rel="stylesheet" href="assets/css/weuix.css">
+<link rel="stylesheet" href="assets/css/wx-theme.css">
+<style>
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;line-height:1.6;}
+  .badge-ok{background:var(--wx-green-light);color:var(--wx-green-dark);}
+  .badge-warn{background:#FFF3E0;color:#E08A00;}
+  .badge-danger{background:#FFEBEB;color:var(--wx-danger);}
+  .sku{font-size:12px;color:var(--wx-sub);}
+  .num{color:var(--wx-green);font-weight:600;}
+</style>
+</head>
+<body>
+<div class="weui-tab">
+  <div class="weui-tab__panel page-bg">
+
+    <div class="page-hd">
+      <h1 class="page-hd-title">📋 库存列表</h1>
+      <p class="page-hd-desc">实时库存与状态</p>
+    </div>
+
+    <!-- 搜索条 -->
+    <div class="weui-cells" style="margin-top:0">
+      <div class="weui-cell">
+        <div class="weui-cell__bd">
+          <input class="weui-input" type="text" placeholder="🔍 搜索商品名称 / 条码 / 货架">
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片列表 -->
+    <div class="weui-cells">
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>小熊尼奥 益智积木</b> <span class="badge badge-ok">在库</span></p>
+          <p class="sku">条码 690123450001 · 货架 A-03-2</p>
+        </div>
+        <div class="weui-cell__ft" style="font-size:15px">
+          库存 <span class="num">10</span><br><span class="sku">预入 10 / 已入 10</span>
+        </div>
+      </a>
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>得力 A4 打印纸 70g</b> <span class="badge badge-warn">待入库</span></p>
+          <p class="sku">条码 692345670002 · 货架 B-01-1</p>
+        </div>
+        <div class="weui-cell__ft" style="font-size:15px">
+          库存 <span class="num">25</span><br><span class="sku">预入 50 / 已入 0</span>
+        </div>
+      </a>
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>联想 ThinkPad 电源适配器</b> <span class="badge badge-danger">低库存</span></p>
+          <p class="sku">条码 885263410003 · 货架 C-02-4</p>
+        </div>
+        <div class="weui-cell__ft" style="font-size:15px">
+          库存 <span style="color:var(--wx-danger);font-weight:600">3</span><br><span class="sku">预警线 5</span>
+        </div>
+      </a>
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>晨光中性笔 0.5mm（盒）</b> <span class="badge badge-ok">在库</span></p>
+          <p class="sku">条码 690778880004 · 货架 A-05-1</p>
+        </div>
+        <div class="weui-cell__ft" style="font-size:15px">
+          库存 <span class="num">120</span><br><span class="sku">预入 120 / 已入 120</span>
+        </div>
+      </a>
+    </div>
+
+    <div style="padding:0 12px 16px">
+      <a href="javascript:;" class="weui-btn weui-btn_primary">＋ 新建预入库</a>
+    </div>
+
+  </div>
+
+  <div class="weui-tabbar">
+    <a href="index.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">🏠</span></div><p class="weui-tabbar__label">首页</p></a>
+    <a href="list.html" class="weui-tabbar__item weui-bar__item_on"><div class="weui-tabbar__icon"><span style="font-size:22px">📋</span></div><p class="weui-tabbar__label">业务</p></a>
+    <a href="index.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">👤</span></div><p class="weui-tabbar__label">我的</p></a>
+  </div>
+</div>
+</body>
+</html>

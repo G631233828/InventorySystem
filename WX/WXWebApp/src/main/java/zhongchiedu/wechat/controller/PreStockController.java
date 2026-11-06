@@ -278,16 +278,26 @@ public class PreStockController {
 	public String addPreStockAdd(@ModelAttribute("preStock") PreStock preStock, HttpSession session,RedirectAttributes attr)
 			throws UnsupportedEncodingException {
 		//获取预入库设备状态
-				PreStock getpreStock = this.preStockService.findOneById(preStock.getId(), PreStock.class);
-				if(getpreStock.getStatus()!=1) {
-					//已经处理完
-					attr.addFlashAttribute("errorMsg", "当前订单已由他人处理，无需重复添加！");
-					return "redirect:/wechat/preStocks";
-				}
-		
-		User suser = (User) session.getAttribute(Contents.WECHAT_WEB_SESSION);
-		preStock.setHandler(suser);
+			PreStock getpreStock = this.preStockService.findOneById(preStock.getId(), PreStock.class);
+			if(getpreStock == null) {
+				attr.addFlashAttribute("errorMsg", "预入库单不存在或已删除！");
+				return "redirect:/wechat/preStocks";
+			}
+			if(getpreStock.getStatus()!=1) {
+				//已经处理完
+				attr.addFlashAttribute("errorMsg", "当前订单已由他人处理，无需重复添加！");
+				return "redirect:/wechat/preStocks";
+			}
+
+	User suser = (User) session.getAttribute(Contents.WECHAT_WEB_SESSION);
+	preStock.setHandler(suser);
+	try {
 		this.stockService.preStockToStock(preStock,getpreStock.getActualReceiptQuantity());
+	} catch (RuntimeException e) {
+		// 并发或状态已变更导致 CAS 抢占失败，统一友好提示，避免 500
+		attr.addFlashAttribute("errorMsg", e.getMessage());
+		return "redirect:/wechat/preStocks";
+	}
 
 		//创建通知
 		Set<User> users = this.inventoryRoleService.findAllUserInInventoryRole();

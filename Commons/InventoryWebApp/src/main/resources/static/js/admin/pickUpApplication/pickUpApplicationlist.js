@@ -10,12 +10,14 @@ function searchVal() {
 	var modelid = $("#modelid").val();
 	var searchModel =  $("#searchModel").val();
 	var searchStock =  $("#searchStock").val();
+	var searchManager =  $("#searchManager").val();
+	var searchAccepter =  $("#searchAccepter").val();
 	var publisherid=$("#publisherid").val();
 	/*
 	 * if (search == null || search == "") { swal({ type : "warning", title : "",
 	 * text : "查询内容不能为空!!", }); return ; }
 	 */
-	window.location.href = "pickUpApplications?pageSize=" + pageSize + "&searchArea=" + searchArea + "&pnameid=" + pnameid + "&status=" + status+ "&customerid=" + customerid+ "&stockid=" + stockid+ "&modelid=" + modelid +"&publisherid=" +publisherid+ "&searchModel=" + searchModel+ "&searchStock=" + searchStock;
+	window.location.href = "pickUpApplications?pageSize=" + pageSize + "&searchArea=" + searchArea + "&pnameid=" + pnameid + "&status=" + status+ "&customerid=" + customerid+ "&stockid=" + stockid+ "&modelid=" + modelid +"&publisherid=" +publisherid+ "&searchModel=" + searchModel+ "&searchStock=" + searchStock+ "&searchManager=" + encodeURIComponent(searchManager)+ "&searchAccepter=" + encodeURIComponent(searchAccepter);
 
 }
 
@@ -448,6 +450,25 @@ function batchEditForm() {
             return;
         }
     }
+    // 新增校验：勾选项目名称/客户/发布人时不能选空
+    if($("input[name='item'][value='pname']").prop("checked")){
+        if(!$("#_it1").val()){
+            swal({type:"warning",text:"请选择项目名称"});
+            return;
+        }
+    }
+    if($("input[name='item'][value='newCustomer']").prop("checked")){
+        if(!$("#_it2").val()){
+            swal({type:"warning",text:"请选择客户"});
+            return;
+        }
+    }
+    if($("input[name='item'][value='publisher']").prop("checked")){
+        if(!$("#_it4").val()){
+            swal({type:"warning",text:"请选择发布人"});
+            return;
+        }
+    }
 
 	var description = 	$("#_it7").val();
     var personInCharge = $("#_it8").val();
@@ -467,6 +488,18 @@ function batchEditForm() {
 					}
                     if(personInCharge){
                         $(`#${this.value}`).closest("tr").find("td:eq(7)").text(personInCharge);
+                    }
+                    if($("input[name='item'][value='pname']").prop("checked")){
+                        $(`#${this.value}`).closest("tr").find("td:eq(1)").text($("#_it1 option:selected").text());
+                    }
+                    if($("input[name='item'][value='newCustomer']").prop("checked")){
+                        $(`#${this.value}`).closest("tr").find("td:eq(2)").text($("#_it2 option:selected").text());
+                    }
+                    if($("input[name='item'][value='accepter']").prop("checked")){
+                        $(`#${this.value}`).closest("tr").find("td:eq(6)").text($("#_it3").val());
+                    }
+                    if($("input[name='item'][value='publisher']").prop("checked")){
+                        $(`#${this.value}`).closest("tr").find("td:eq(11)").text($("#_it4 option:selected").text());
                     }
 				});
 

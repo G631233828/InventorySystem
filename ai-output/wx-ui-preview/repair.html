@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>报修管理 · 微信端</title>
+<link rel="stylesheet" href="assets/css/weui.css">
+<link rel="stylesheet" href="assets/css/myweui.css">
+<link rel="stylesheet" href="assets/css/weuix.css">
+<link rel="stylesheet" href="assets/css/wx-theme.css">
+<style>
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;line-height:1.6;}
+  .badge-new{background:var(--wx-green-light);color:var(--wx-green-dark);}
+  .badge-doing{background:#E3F2FD;color:#1976D2;}
+  .badge-done{background:#F1F1F1;color:#888;}
+  .prio{color:var(--wx-danger);font-weight:600;}
+  .sku{font-size:12px;color:var(--wx-sub);}
+</style>
+</head>
+<body>
+<div class="weui-tab">
+  <div class="weui-tab__panel page-bg">
+
+    <div class="page-hd">
+      <h1 class="page-hd-title">🔧 报修管理</h1>
+      <p class="page-hd-desc">设备报修与处理跟踪</p>
+    </div>
+
+    <div class="weui-cells">
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>A 区中央空调不制冷</b> <span class="badge badge-new">待处理</span></p>
+          <p class="sku">报修人：李工 · 2026-10-15 09:12 · <span class="prio">紧急</span></p>
+        </div>
+        <div class="weui-cell__ft">详情</div>
+      </a>
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>B-01 货架指示灯故障</b> <span class="badge badge-doing">处理中</span></p>
+          <p class="sku">派单：王师傅 · 2026-10-14 16:40</p>
+        </div>
+        <div class="weui-cell__ft">详情</div>
+      </a>
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>扫码枪电池续航下降</b> <span class="badge badge-done">已完成</span></p>
+          <p class="sku">处理：更换电池 · 2026-10-13 11:05</p>
+        </div>
+        <div class="weui-cell__ft">详情</div>
+      </a>
+      <a class="weui-cell weui-cell_access" href="javascript:;">
+        <div class="weui-cell__bd">
+          <p><b>入库 PDA 触屏失灵</b> <span class="badge badge-new">待处理</span></p>
+          <p class="sku">报修人：张伟 · 2026-10-15 08:30 · 一般</p>
+        </div>
+        <div class="weui-cell__ft">详情</div>
+      </a>
+    </div>
+
+    <div style="padding:0 12px 16px">
+      <a href="javascript:;" class="weui-btn weui-btn_primary">＋ 发起报修</a>
+    </div>
+
+  </div>
+
+  <div class="weui-tabbar">
+    <a href="index.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">🏠</span></div><p class="weui-tabbar__label">首页</p></a>
+    <a href="list.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">📋</span></div><p class="weui-tabbar__label">业务</p></a>
+    <a href="index.html" class="weui-tabbar__item"><div class="weui-tabbar__icon"><span style="font-size:22px">👤</span></div><p class="weui-tabbar__label">我的</p></a>
+  </div>
+</div>
+</body>
+</html>

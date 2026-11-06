@@ -1,0 +1,167 @@
+/* ===========================================================
+   wx-theme.css — 微信端全局主题（微信原生风）
+   作用：在既有 WeUI 之上统一视觉，覆盖全部 58 个模板，
+        不改动模板结构与 JS 交互。仅在 pub_css 碎片末尾引入，
+        因此优先级高于 weui/myweui/weuix。
+   设计语言：白底 + 微信绿(#07C160) + 卡片 + 圆角 + 轻阴影 + 底部固定导航
+   =========================================================== */
+
+:root {
+  --wx-green: #07C160;
+  --wx-green-dark: #06A050;
+  --wx-green-light: #E8F8EF;
+  --wx-bg: #F2F3F5;
+  --wx-card: #FFFFFF;
+  --wx-text: #1A1A1A;
+  --wx-sub: #888888;
+  --wx-border: #E5E5E5;
+  --wx-danger: #FA5151;
+  --wx-radius: 12px;
+  --wx-radius-sm: 8px;
+  --wx-shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --wx-safe-bottom: env(safe-area-inset-bottom);
+}
+
+/* ---------- 基础 ---------- */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--wx-bg);
+  color: var(--wx-text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Helvetica Neue", Helvetica, "Microsoft YaHei", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+  line-height: 1.6;
+}
+* { -webkit-tap-highlight-color: transparent; }
+img { max-width: 100%; }
+a { color: var(--wx-green); text-decoration: none; }
+.f-green { color: var(--wx-green) !important; }
+
+/* ---------- 页面标题头（.page-hd 多页使用） ---------- */
+.page-hd {
+  background: linear-gradient(135deg, var(--wx-green), var(--wx-green-dark));
+  color: #fff;
+  padding: 18px 16px 14px;
+  border-radius: 0 0 16px 16px;
+  box-shadow: var(--wx-shadow);
+  margin-bottom: 10px;
+}
+.page-hd-title { color: #fff; font-size: 18px; font-weight: 600; margin: 0; }
+.page-hd-desc { color: rgba(255,255,255,.85); font-size: 12px; margin: 4px 0 0; }
+
+/* ---------- 按钮 ---------- */
+.weui-btn_primary { background-color: var(--wx-green) !important; border-radius: 24px; }
+.weui-btn_primary:active { background-color: var(--wx-green-dark) !important; }
+.weui-btn_warn { background-color: var(--wx-danger) !important; border-radius: 24px; }
+.weui-btn { font-size: 16px; }
+.weui-btn.weui-btn_mini { font-size: 13px; border-radius: 16px; }
+
+/* ---------- 列表/卡片（.weui-cells） ---------- */
+.weui-cells {
+  background: var(--wx-card);
+  border-radius: var(--wx-radius);
+  overflow: hidden;
+  margin: 10px 12px;
+  box-shadow: var(--wx-shadow);
+}
+.weui-cells:before, .weui-cells:after { display: none; }
+.weui-cell { padding: 14px 16px; }
+.weui-cell:before { left: 16px; border-color: var(--wx-border); }
+.weui-cell__bd { color: var(--wx-text); }
+.weui-cell_access .weui-cell__ft { color: var(--wx-sub); }
+
+/* ---------- 底部导航（.weui-tabbar 固定） ---------- */
+.weui-tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  background: #fff;
+  border-top: 1px solid var(--wx-border);
+  box-shadow: 0 -1px 6px rgba(0,0,0,.05);
+  padding: 4px 0 calc(4px + var(--wx-safe-bottom));
+  z-index: 100;
+}
+.weui-tabbar__item { padding: 4px 0; }
+.weui-tabbar__icon { color: #999; }
+.weui-tabbar__label { font-size: 12px; color: #999; }
+.weui-bar__item_on .weui-tabbar__icon,
+.weui-tabbar__item.weui-bar__item_on .weui-tabbar__icon { color: var(--wx-green); }
+.weui-bar__item_on .weui-tabbar__label,
+.weui-tabbar__item.weui-bar__item_on .weui-tabbar__label { color: var(--wx-green); }
+/* 内容区给固定底栏让出空间 */
+.weui-tab__panel { padding-bottom: 60px; }
+
+/* ---------- 首页宫格菜单（.weui-grids） ---------- */
+.weui-grids {
+  border: none; background: transparent;
+  display: flex; flex-wrap: wrap; padding: 6px;
+}
+.weui-grid {
+  flex: 0 0 calc(33.333% - 12px);
+  margin: 6px;
+  border: none;
+  background: var(--wx-card);
+  border-radius: var(--wx-radius);
+  box-shadow: var(--wx-shadow);
+  padding: 16px 4px;
+}
+.weui-grid:after, .weui-grid:before { display: none; }
+.weui-grid__icon { width: 36px; height: 36px; margin: 4px auto 6px; }
+.weui-grid__label { color: var(--wx-text); font-size: 13px; }
+
+/* ---------- 表格（页面无内联样式时的全局默认） ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--wx-card);
+  margin: 10px 0;
+  border-radius: var(--wx-radius);
+  overflow: hidden;
+  box-shadow: var(--wx-shadow);
+  font-size: 13px;
+}
+table th {
+  background: var(--wx-green);
+  color: #fff;
+  font-weight: 500;
+  padding: 10px 8px;
+}
+table td {
+  padding: 10px 8px;
+  border-top: 1px solid var(--wx-border);
+  text-align: center;
+  color: var(--wx-text);
+}
+table tr:nth-child(even) td { background: #FAFAFA; }
+table tr td font { color: var(--wx-danger); }
+
+/* ---------- 表单控件 ---------- */
+.weui-input,
+input[type=text], input[type=number], input[type=password], input[type=date],
+textarea, select {
+  border: 1px solid var(--wx-border);
+  border-radius: var(--wx-radius-sm);
+  padding: 9px 10px;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 14px;
+  background: #fff;
+  color: var(--wx-text);
+}
+select { -webkit-appearance: none; appearance: none; }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--wx-green);
+  box-shadow: 0 0 0 2px var(--wx-green-light);
+}
+
+/* ---------- 搜索条 ---------- */
+.weui-search-bar { background: transparent; }
+.weui-search-bar__label { color: var(--wx-sub); }
+
+/* ---------- 动作面板 / 弹层 ---------- */
+.weui-actionsheet__cell.color-primary { color: var(--wx-green); }
+.weui-actionsheet__cell.color-danger { color: var(--wx-danger); }
+.weui-actionsheet { border-radius: 12px 12px 0 0; }
+
+/* ---------- 通用间距辅助 ---------- */
+.page-bg { background: var(--wx-bg); }

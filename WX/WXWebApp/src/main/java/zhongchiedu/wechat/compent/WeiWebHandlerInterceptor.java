@@ -58,24 +58,33 @@ public class WeiWebHandlerInterceptor implements HandlerInterceptor {
 		log.info("请求的uri：" + request.getRequestURI() + ",请求的IP：" + Common.getHostIp());
 		User suser = (User) session.getAttribute(Contents.WECHAT_WEB_SESSION);
 
+		Subject subject = SecurityUtils.getSubject();
+		// 已经登录则无需重复登录，避免每次请求都重建 Subject/Session
+		if (subject.isAuthenticated()) {
+			return true;
+		}
+
 		if (Common.isNotEmpty(suser)) {
 			UsernamePasswordToken token = new UsernamePasswordToken(suser.getAccountName(), suser.getPassWord());
-			Subject subject = SecurityUtils.getSubject();
 			subject.login(token);
 		} else {
 			// 获取微信端code
 			String code = request.getParameter("code");
 			if(code!=null) {
-				WxOAuth2Service oAuth2Service = this.wxMpService.getOAuth2Service();
-				WxOAuth2AccessToken accessToken = oAuth2Service.getAccessToken(code);
+				try {
+					WxOAuth2Service oAuth2Service = this.wxMpService.getOAuth2Service();
+					WxOAuth2AccessToken accessToken = oAuth2Service.getAccessToken(code);
 //					WxMpOAuth2AccessToken oauth2getAccessToken = wxMpService.oauth2getAccessToken(code);
-				String openId = accessToken.getOpenId();
-				// 通过openId判断用户是否绑定账号
-				User user = this.userService.findUserByOpenId(openId);
-				if (user != null) {
-					UsernamePasswordToken token = new UsernamePasswordToken(user.getAccountName(), user.getPassWord());
-					Subject subject = SecurityUtils.getSubject();
-					subject.login(token);
+					String openId = accessToken.getOpenId();
+					// 通过openId判断用户是否绑定账号
+					User user = this.userService.findUserByOpenId(openId);
+					if (user != null) {
+						UsernamePasswordToken token = new UsernamePasswordToken(user.getAccountName(), user.getPassWord());
+						subject.login(token);
+					}
+				} catch (Exception e) {
+					// code 无效/过期时静默失败，交给下游 Shiro 的 user 过滤器处理未登录态
+					log.warn("微信OAuth自动登录失败，code={}", code, e);
 				}
 			}
 			

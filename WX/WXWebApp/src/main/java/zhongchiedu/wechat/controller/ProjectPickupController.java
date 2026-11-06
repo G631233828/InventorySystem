@@ -1,5 +1,6 @@
 package zhongchiedu.wechat.controller;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -156,9 +157,15 @@ public class ProjectPickupController {
 		StockStatistics stock = this.stockStatisticsService.findOneById(stockId, StockStatistics.class);
 		model.addAttribute("stock", stock);
 
+		// 负责人==领料人：本人签一次即完成，无需二次复核
+		String effPic = Common.isNotEmpty(stock.getPersonInCharge()) ? stock.getPersonInCharge()
+				: (stock.getPname() != null ? stock.getPname().getPm() : "");
+		boolean samePerson = Common.isNotEmpty(effPic) && effPic.equals(stock.getAccepter());
+		model.addAttribute("samePerson", samePerson);
+
 		//
-		if(Common.isNotEmpty(stock.getOthersign())) {
-			//两个签名已经提交过
+		if(Common.isNotEmpty(stock.getOthersign()) || (samePerson && Common.isNotEmpty(stock.getMysign()))) {
+			//两个签名已经提交过 或 同人为本人签收
 			Map<Object, Object> map = this.stockStatisticsService.stockStatisticsPickup(stock,"sign");
 			model.addAttribute("map", map);
 			if(Common.isNotEmpty(stock.getOpenId())) {
@@ -204,32 +211,50 @@ public class ProjectPickupController {
 	
 	
 	@PostMapping("/projectPickup")
+	@RequiresPermissions(value = "stockStatistics:in")
 	@SystemControllerLog(description = "库存取货")
 	public String addprojectPickup(Model model,HttpServletRequest request, @ModelAttribute("projectPickup") ProjectPickup projectPickup) {
-	
-		this.projectPickupService.saveOrUpdate(projectPickup);
-		WXUserInfo wXUserInfo = this.wXUserInfoService.updateWXuserInfo(projectPickup);
-		model.addAttribute("wXUserInfo", wXUserInfo);
+		try {
+			this.projectPickupService.saveOrUpdate(projectPickup);
+			WXUserInfo wXUserInfo = this.wXUserInfoService.updateWXuserInfo(projectPickup);
+			model.addAttribute("wXUserInfo", wXUserInfo);
+		} catch (Exception e) {
+			// 保存失败优雅降级：保留提交内容并提示，避免 500
+			if (projectPickup.getCreateTime() == null) {
+				projectPickup.setCreateTime(new Date());
+			}
+			model.addAttribute("errorMsg", "保存失败，请稍后重试");
+		}
 		model.addAttribute("projectPickup", projectPickup);
-		
 		return "/general/success";
 	}
-	
+
 	@PostMapping("/stockStatisticsPickup")
+	@RequiresPermissions(value = "stockStatistics:in")
 	@SystemControllerLog(description = "签字")
 	public String stockStatisticsPickup(Model model,HttpServletRequest request, @ModelAttribute("stockStatistics") StockStatistics stockStatistics) {
-		
-		Map<Object, Object> map = this.stockStatisticsService.stockStatisticsPickup(stockStatistics,"notsign");
-		ProjectPickup p = new ProjectPickup();
-		p.setOpenId(stockStatistics.getOpenId());
-		WXUserInfo wXUserInfo = this.wXUserInfoService.updateWXuserInfo(p);
-		model.addAttribute("wXUserInfo", wXUserInfo);
-		model.addAttribute("map", map);
-	//	List<StockStatistics> list = this.stockStatisticsService.findByoutboundOrder(map.get("outboundOrder").toString());
-		List<StockStatistics> list =  this.stockStatisticsService.findStockStatisticsToCreateQrcode((Pname)map.get("pName"), (NewCustomer)map.get("newCustomer"), map.get("accepter").toString(),null);
-		model.addAttribute("list", list);
-		
-		return "/general/batchOutSuccess";
+		try {
+			Map<Object, Object> map = this.stockStatisticsService.stockStatisticsPickup(stockStatistics,"notsign");
+			ProjectPickup p = new ProjectPickup();
+			p.setOpenId(stockStatistics.getOpenId());
+			WXUserInfo wXUserInfo = this.wXUserInfoService.updateWXuserInfo(p);
+			model.addAttribute("wXUserInfo", wXUserInfo);
+			model.addAttribute("map", map);
+	//		List<StockStatistics> list = this.stockStatisticsService.findByoutboundOrder(map.get("outboundOrder").toString());
+			List<StockStatistics> list =  this.stockStatisticsService.findStockStatisticsToCreateQrcode((Pname)map.get("pName"), (NewCustomer)map.get("newCustomer"), map.get("accepter").toString(),null);
+			model.addAttribute("list", list);
+			return "/general/batchOutSuccess";
+		} catch (Exception e) {
+			// 签名确认失败优雅降级：回到反馈单视图并提示，避免 500
+			ProjectPickup p = new ProjectPickup();
+			p.setOpenId(stockStatistics.getOpenId());
+			if (p.getCreateTime() == null) {
+				p.setCreateTime(new Date());
+			}
+			model.addAttribute("projectPickup", p);
+			model.addAttribute("errorMsg", "签字确认失败，请刷新后重试");
+			return "/general/success";
+		}
 	}
 
 	

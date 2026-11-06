@@ -55,7 +55,6 @@ import zhongchiedu.wx.template.WxMsgPush;
 
 @Controller
 @RequestMapping("/wechatrp")
-@CrossOrigin
 @Slf4j
 public class WxRepairController {
 
