@@ -392,7 +392,7 @@ public class StockController {
 	@GetMapping("/stock{id}")
 	@RequiresPermissions(value = "stock:edit")
 	@SystemControllerLog(description = "编辑设备")
-	public String toeditPage(@PathVariable String id, Model model) {
+	public String toeditPage(@PathVariable("id") String id, Model model) {
 		Stock stock = this.stockService.findOneById(id, Stock.class);
 		model.addAttribute("stock", stock);
 		if (Common.isNotEmpty(stock.getArea())) {
@@ -434,7 +434,7 @@ public class StockController {
 	@DeleteMapping("/stock/{id}")
 	@RequiresPermissions(value = "stock:delete")
 	@SystemControllerLog(description = "删除设备")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		Integer pageNo = (Integer) session.getAttribute("pageNo");
 		Integer pageSize = (Integer) session.getAttribute("pageSize");
 		String search = (String) session.getAttribute("search");
@@ -907,7 +907,7 @@ public class StockController {
 	 */
 	@GetMapping("/topreStock{id}")
 	@RequiresPermissions(value = "preStock:in")
-	public String editEstimatePage(Model model, @PathVariable String id) {
+	public String editEstimatePage(Model model, @PathVariable("id") String id) {
 		// 所有供应商
 		List<Supplier> syslist = this.supplierService.findAllSupplier(false);
 		model.addAttribute("suppliers", syslist);

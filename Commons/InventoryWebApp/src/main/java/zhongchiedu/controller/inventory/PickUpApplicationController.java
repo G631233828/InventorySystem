@@ -278,7 +278,7 @@ public class PickUpApplicationController {
 	 */
 	@GetMapping("/pickUpApplication{id}")
 	@RequiresPermissions(value = "pickUpApplication:edit")
-	public String editEstimatePage(Model model, @PathVariable String id) {
+	public String editEstimatePage(Model model, @PathVariable("id") String id) {
 		// 所有供应商
 //		List<Supplier> syslist = this.supplierService.findAllSupplier(false);
 //		model.addAttribute("suppliers", syslist);
@@ -307,7 +307,7 @@ public class PickUpApplicationController {
 	 */
 	@GetMapping("/pickUpApplicationAdd{id}")
 //	@RequiresPermissions(value = "pickUpApplication:add")
-	public String inStockPage(Model model, @PathVariable String id) {
+	public String inStockPage(Model model, @PathVariable("id") String id) {
 
 		// 区域
 		List<Area> areas = this.areaService.findAllArea(false);
@@ -456,7 +456,7 @@ public class PickUpApplicationController {
 	@DeleteMapping("/pickUpApplication/{id}")
 	@RequiresPermissions(value = "pickUpApplication:delete")
 	@SystemControllerLog(description = "删除预库存")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		Integer pageNo = (Integer) session.getAttribute("pickpageNo");
 		Integer pageSize = (Integer) session.getAttribute("pickpageSize");
 		String search = (String) session.getAttribute("picksearch");
@@ -925,7 +925,7 @@ public class PickUpApplicationController {
 	 */
 	@RequestMapping(value = "/pickUpApplication/getPnameByIds", method = RequestMethod.POST)
 	@ResponseBody
-	public BasicDataResult getPnameByIds(@RequestParam String ids){
+	public BasicDataResult getPnameByIds(@RequestParam("ids") String ids){
 	    List<String> idList = Arrays.asList(ids.split(","));
 	    // service方法：根据id列表查询PickUpApplication，提取pname，去重返回
 	    List<Pname> pnameList = pickUpApplicationService.findDistinctPnameByPickIds(idList);

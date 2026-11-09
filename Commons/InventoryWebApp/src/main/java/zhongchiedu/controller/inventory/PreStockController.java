@@ -177,7 +177,7 @@ public class PreStockController {
 	 */
 	@GetMapping("/preStock{id}")
 	@RequiresPermissions(value = "preStock:edit")
-	public String editEstimatePage(Model model, @PathVariable String id) {
+	public String editEstimatePage(Model model, @PathVariable("id") String id) {
 		// 所有供应商
 		List<Supplier> syslist = this.supplierService.findAllSupplier(false);
 		model.addAttribute("suppliers", syslist);
@@ -207,7 +207,7 @@ public class PreStockController {
 	 */
 	@GetMapping("/preStockAdd{id}")
 	@RequiresPermissions(value = "preStock:in")
-	public String inStockPage(Model model, @PathVariable String id) {
+	public String inStockPage(Model model, @PathVariable("id") String id) {
 		// 所有供应商
 		List<Supplier> syslist = this.supplierService.findAllSupplier(false);
 		model.addAttribute("suppliers", syslist);
@@ -364,7 +364,7 @@ public class PreStockController {
 	@DeleteMapping("/preStock/{id}")
 	@RequiresPermissions(value = "preStock:delete")
 	@SystemControllerLog(description = "删除预库存")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		Integer pageNo = (Integer) session.getAttribute("prepageNo");
 		Integer pageSize = (Integer) session.getAttribute("prepageSize");
 		String search = (String) session.getAttribute("presearch");
