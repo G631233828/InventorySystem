@@ -74,6 +74,11 @@ public class WeiLoginController {
 	@RequestMapping("/weChatAuth")
 	public String weChatAuth(HttpSession session, HttpServletRequest request, RedirectAttributes attr)
 			throws WxErrorException {
+		// 钉钉环境：不走微信 OAuth（在钉钉内无法完成微信授权），改用钉钉免登
+		String ua = request.getHeader("User-Agent");
+		if (ua != null && ua.contains("DingTalk")) {
+			return "redirect:/ddlogin";
+		}
 		User suser = (User) session.getAttribute(Contents.WECHAT_WEB_SESSION);
 		if (Common.isNotEmpty(suser)) {
 			UsernamePasswordToken token = new UsernamePasswordToken(suser.getAccountName(), suser.getPassWord());
@@ -259,7 +264,7 @@ public class WeiLoginController {
 
 	@ResponseBody
 	@GetMapping("/getWxConfig")
-	public Map getWxConfig() {
+	public Map getWxConfig(@RequestParam(required = false) String url) {
 		Map map = new HashMap();
 		// 生成签名 随机字符串等
 		try {
@@ -269,10 +274,11 @@ public class WeiLoginController {
 			String jsapiTicket = wxMpService.getJsapiTicket();
 			// System.out.println(accessToken);
 			System.out.println(jsapiTicket);
-			String url = server_url + "/WXWebApp/wechat/repair";
+			// 签名 url 必须与前端当前页面 url 完全一致（不含 #hash）；为空时回退到老逻辑（报修页），保持兼容
+			String signUrl = (url != null && !url.isEmpty()) ? url : server_url + "/WXWebApp/wechat/repair";
 			// 5、将参数排序并拼接字符串
 			String str = "jsapi_ticket=" + jsapiTicket + "&noncestr=" + noncestr + "&timestamp=" + timestamp + "&url="
-					+ url;
+					+ signUrl;
 			System.out.println("str" + str);
 			String signature = SHA1.gen(str);
 			System.out.println("signature" + signature);

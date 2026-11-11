@@ -96,7 +96,7 @@ public class AreaController {
 	 */
 	@GetMapping(value = "/area/{id}")
 	@RequiresPermissions(value = "area:add")
-	public String editPage(Model model,@PathVariable String id) {
+	public String editPage(Model model,@PathVariable("id") String id) {
 		Area area = this.areaService.findOneById(id, Area.class);
 		model.addAttribute("area", area);
 		return "area/edit";
@@ -114,7 +114,7 @@ public class AreaController {
 	@DeleteMapping("/area/{id}")
 	@RequiresPermissions(value = "area:delete")
 	@SystemControllerLog(description = "删除设备")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.areaService.delete(id);
 		return "redirect:/wechat/areas";
 

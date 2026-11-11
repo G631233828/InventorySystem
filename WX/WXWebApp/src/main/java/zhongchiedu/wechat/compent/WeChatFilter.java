@@ -20,9 +20,11 @@ public class WeChatFilter implements Filter {
         HttpServletResponse resp = (HttpServletResponse) response;
 
         String userAgent = req.getHeader("User-Agent");
-        // 校验 User-Agent 是否包含微信标识
-        if (userAgent == null || !userAgent.contains("MicroMessenger")) {
-            logger.warn("非微信浏览器访问被拒绝：{}", req.getRequestURI());
+        // 仅允许微信 / 钉钉客户端访问；其它浏览器或来源仍提示在客户端中打开
+        boolean isWechat = userAgent != null && userAgent.contains("MicroMessenger");
+        boolean isDingTalk = userAgent != null && userAgent.contains("DingTalk");
+        if (!isWechat && !isDingTalk) {
+            logger.warn("非微信/钉钉客户端访问被拒绝：{} | UA={}", req.getRequestURI(), userAgent);
 
             // 1. 设置响应状态码为 403 Forbidden
             resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -36,7 +38,7 @@ public class WeChatFilter implements Filter {
                     "<head>\n" +
                     "    <meta charset=\"UTF-8\">\n" +
                     "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" +
-                    "    <title>请在微信客户端中访问</title>\n" +
+                    "    <title>请在微信或钉钉客户端中访问</title>\n" +
                     "    <style>\n" +
                     "        * {\n" +
                     "            margin: 0;\n" +
@@ -105,8 +107,8 @@ public class WeChatFilter implements Filter {
                     "                <path d=\"M512 894.109c-105.091 0-198.545-41.455-265.091-118.364-66.545-76.909-99.818-170.364-99.818-270.273 0-105.091 41.455-198.545 118.364-265.091 76.909-66.545 170.364-99.818 270.273-99.818 105.091 0 198.545 41.455 265.091 118.364 66.545 76.909 99.818 170.364 99.818 270.273 0 105.091-41.455 198.545-118.364 265.091-76.909 66.545-170.364 99.818-270.273 99.818z\" fill=\"currentColor\"></path>\n" +
                     "            </svg>\n" +
                     "        </div>\n" +
-                    "        <h1>请在微信客户端中访问</h1>\n" +
-                    "        <p>为了保证您能够正常使用所有功能，请务必在微信中打开。</p>\n" +     
+                    "        <h1>请在微信或钉钉客户端中访问</h1>\n" +
+                    "        <p>为了保证您能够正常使用所有功能，请务必在微信或钉钉中打开。</p>\n" +     
                     "    </div>\n" +
                     "</body>\n" +
                     "</html>");

@@ -79,6 +79,13 @@
 			<artifactId>DingLogin</artifactId>
 			<version>${project.version}</version>
 		</dependency>
+		<!-- 微信端控制器(Area/Category/Stock/PreStock/ProjectStock/PickUpApplication/ProjectPickup 等)
+		     直接 import 并调用 zhongchiedu.inventory.service.*，原 pom 缺失该依赖会导致编译失败，与主应用 InventoryWebApp 对齐补回 -->
+		<dependency>
+			<groupId>zhongchiedu.com</groupId>
+			<artifactId>SystemInventory-Service</artifactId>
+			<version>${project.version}</version>
+		</dependency>
 	</dependencies>
 
 

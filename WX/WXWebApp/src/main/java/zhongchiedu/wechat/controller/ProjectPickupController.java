@@ -83,7 +83,7 @@ public class ProjectPickupController {
 	 * @throws WxErrorException 
 	 */
 	@GetMapping(value = "/cargoFromStorage/{stockId}")
-	public String cargoFromStorage(HttpServletRequest request,Model model,@PathVariable String stockId)  {
+	public String cargoFromStorage(HttpServletRequest request,Model model,@PathVariable("stockId") String stockId)  {
 		
 		// 获取微信端code
 				String code = request.getParameter("code");
@@ -134,7 +134,7 @@ public class ProjectPickupController {
 	 * @throws WxErrorException 
 	 */
 	@GetMapping(value = "/batchOut/{stockId}")
-	public String batchOut(HttpServletRequest request,Model model,@PathVariable String stockId)  {
+	public String batchOut(HttpServletRequest request,Model model,@PathVariable("stockId") String stockId)  {
 
 		
 		
@@ -261,7 +261,7 @@ public class ProjectPickupController {
 	
 	@GetMapping("/findprojectPickup/{id}")
 	@SystemControllerLog(description = "查看取货记录")
-	public String findprojectPickup(@PathVariable String id ,Model model) {
+	public String findprojectPickup(@PathVariable("id") String id ,Model model) {
 	
 
 		ProjectPickup projectPickup = this.projectPickupService.findOneById(id, ProjectPickup.class);

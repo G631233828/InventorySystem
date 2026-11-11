@@ -102,7 +102,7 @@ public class GoodsStorageController {
 	 */
 	@GetMapping(value = "/goodsStorage/{id}")
 	@RequiresPermissions(value = "goodsStorage:add")
-	public String editPage(Model model,@PathVariable String id) {
+	public String editPage(Model model,@PathVariable("id") String id) {
 		GoodsStorage goodsStorage = this.goodsStorageService.findOneById(id, GoodsStorage.class);
 		model.addAttribute("goodsStorage", goodsStorage);
 		List<Area> arealist = this.areaService.findAllArea(false);
@@ -122,7 +122,7 @@ public class GoodsStorageController {
 	@DeleteMapping("/goodsStorage/{id}")
 	@RequiresPermissions(value = "goodsStorage:delete")
 	@SystemControllerLog(description = "删除设备")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.goodsStorageService.delete(id);
 		return "redirect:/wechat/goodsStorages";
 

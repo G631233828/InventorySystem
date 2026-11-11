@@ -166,7 +166,7 @@ public class pickUpApplicationController {
 	@DeleteMapping("/pickUpApplication/{id}")
 	@RequiresPermissions(value = "pickUpApplication:delete")
 	@SystemControllerLog(description = "删除预出库")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.pickUpApplicationService.delete(id);
 		return "redirect:/wechat/pickUpApplications";
 
@@ -211,7 +211,7 @@ public class pickUpApplicationController {
 	@RequestMapping(value = "/pickUpApplication/{id}", method = RequestMethod.GET)
 	@RequiresPermissions(value = "pickUpApplication:edit")
 	@SystemControllerLog(description = "修改预库存信息")
-	public String editStock(Model model, @PathVariable String id) {
+	public String editStock(Model model, @PathVariable("id") String id) {
 
 		List<Area> areas = this.areaService.findAllArea(false);
 		model.addAttribute("areas", areas);
@@ -262,7 +262,7 @@ public class pickUpApplicationController {
 	@RequestMapping(value = "/pickUpApplicationToStock/{id}", method = RequestMethod.GET)
 //	@RequiresPermissions(value = "pickUpApplication:out")
 	@SystemControllerLog(description = "跳转添加至预出库界面")
-	public String pickUpApplicationToStock(Model model, @PathVariable String id, HttpSession session,
+	public String pickUpApplicationToStock(Model model, @PathVariable("id") String id, HttpSession session,
 			HttpServletRequest request) {
 		// 获取微信端code
 		String code = request.getParameter("code");

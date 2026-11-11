@@ -98,7 +98,7 @@ public class CategoryController {
 	 */
 	@GetMapping(value = "/category/{id}")
 	@RequiresPermissions(value = "category:add")
-	public String editPage(Model model,@PathVariable String id) {
+	public String editPage(Model model,@PathVariable("id") String id) {
 		Category category = this.categoryService.findOneById(id, Category.class);
 		model.addAttribute("category", category);
 		return "category/edit";
@@ -114,7 +114,7 @@ public class CategoryController {
 	@DeleteMapping("/category/{id}")
 	@RequiresPermissions(value = "category:delete")
 	@SystemControllerLog(description = "删除类目")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.categoryService.delete(id);
 		return "redirect:/wechat/categorys";
 

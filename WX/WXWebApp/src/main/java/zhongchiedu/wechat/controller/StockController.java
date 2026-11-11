@@ -127,7 +127,7 @@ public class StockController {
 	@RequestMapping(value = "/stock/{id}", method = RequestMethod.GET)
 	@RequiresPermissions(value = "stock:edit")
 	@SystemControllerLog(description = "修改库存信息")
-	public String editStock(Model model, @PathVariable String id) {
+	public String editStock(Model model, @PathVariable("id") String id) {
 		
 		List<Supplier> syslist = this.supplierService.findAllSupplier(false);
 		model.addAttribute("suppliers", syslist);
@@ -176,7 +176,7 @@ public class StockController {
 	 */
 	@GetMapping(value = "/stock_in/{id}")
 	@RequiresPermissions(value = "stock:add")
-	public String stock_in(Model model, @PathVariable String id) {
+	public String stock_in(Model model, @PathVariable("id") String id) {
 
 		Stock stock = this.stockService.findOneById(id, Stock.class);
 		model.addAttribute("stock", stock);
@@ -191,7 +191,7 @@ public class StockController {
 	 */
 	@GetMapping(value = "/stock_out/{id}")
 	@RequiresPermissions(value = "stock:add")
-	public String stock_out(Model model, @PathVariable String id) {
+	public String stock_out(Model model, @PathVariable("id") String id) {
 		
 		Stock stock = this.stockService.findOneById(id, Stock.class);
 		model.addAttribute("stock", stock);
@@ -238,7 +238,7 @@ public class StockController {
 	@DeleteMapping("/stock/{id}")
 	@RequiresPermissions(value = "stock:delete")
 	@SystemControllerLog(description = "删除设备")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.stockService.delete(id);
 		return "redirect:/wechat/stocks";
 

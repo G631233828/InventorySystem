@@ -103,7 +103,7 @@ public class ProjectStockController {
 	 */
 	@GetMapping(value = "/projectStock/{id}")
 	@RequiresPermissions(value = "projectStock:edit")
-	public String editPage(Model model,@PathVariable String id) {
+	public String editPage(Model model,@PathVariable("id") String id) {
 		// 区域
 		List<Area> areas = this.areaService.findAllArea(false);
 		model.addAttribute("areas", areas);
@@ -132,7 +132,7 @@ public class ProjectStockController {
 	 */
 	@GetMapping(value = "/projectStock_in/{id}")
 	@RequiresPermissions(value = "projectStock:add")
-	public String projectStock_in(Model model, @PathVariable String id) {
+	public String projectStock_in(Model model, @PathVariable("id") String id) {
 
 		ProjectStock projectStock = this.projectStockService.findOneById(id, ProjectStock.class);
 		model.addAttribute("projectStock", projectStock);
@@ -147,7 +147,7 @@ public class ProjectStockController {
 	 */
 	@GetMapping(value = "/projectStock_out/{id}")
 	@RequiresPermissions(value = "projectStock:add")
-	public String projectStock_out(Model model, @PathVariable String id) {
+	public String projectStock_out(Model model, @PathVariable("id") String id) {
 		
 		ProjectStock projectStock = this.projectStockService.findOneById(id, ProjectStock.class);
 		model.addAttribute("projectStock", projectStock);
@@ -185,7 +185,7 @@ public class ProjectStockController {
 	@DeleteMapping("/projectStock/{id}")
 	@RequiresPermissions(value = "projectStock:delete")
 	@SystemControllerLog(description = "删除设备")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.projectStockService.delete(id);
 		return "redirect:/wechat/projectStocks";
 

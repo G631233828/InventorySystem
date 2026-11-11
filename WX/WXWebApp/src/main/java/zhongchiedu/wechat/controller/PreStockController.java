@@ -159,7 +159,7 @@ public class PreStockController {
 	@DeleteMapping("/preStock/{id}")
 	@RequiresPermissions(value = "preStock:delete")
 	@SystemControllerLog(description = "删除预入库")
-	public String delete(@PathVariable String id, HttpSession session) throws UnsupportedEncodingException {
+	public String delete(@PathVariable("id") String id, HttpSession session) throws UnsupportedEncodingException {
 		this.preStockService.delete(id);
 		return "redirect:/wechat/preStocks";
 
@@ -181,7 +181,7 @@ public class PreStockController {
 	@RequestMapping(value = "/preStock/{id}", method = RequestMethod.GET)
 	@RequiresPermissions(value = "preStock:edit")
 	@SystemControllerLog(description = "修改预库存信息")
-	public String editStock(Model model, @PathVariable String id) {
+	public String editStock(Model model, @PathVariable("id") String id) {
 		PreStock stock = this.preStockService.findOneById(id, PreStock.class);
 		
 		List<Supplier> syslist = this.supplierService.findAllSupplier(false);
@@ -213,7 +213,7 @@ public class PreStockController {
 	@RequestMapping(value = "/preStockToStock/{id}", method = RequestMethod.GET)
 //	@RequiresPermissions(value = "preStock:in")
 	@SystemControllerLog(description = "跳转添加至预库存界面")
-	public String preStockToStock(Model model, @PathVariable String id, HttpServletRequest request,HttpSession session) {
+	public String preStockToStock(Model model, @PathVariable("id") String id, HttpServletRequest request,HttpSession session) {
 		
 		
 		// 获取微信端code
