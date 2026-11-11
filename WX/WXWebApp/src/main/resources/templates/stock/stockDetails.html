@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org"
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
 	xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>库存管理系统-库存管理</title>
+<title>库存详情</title>
 <meta
 	content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=0"
 	name="viewport">
@@ -14,40 +14,166 @@
 	content="width=device-width,initial-scale=1,user-scalable=0">
 <th:block th:replace="public/public_css::pub_css"></th:block>
 <th:block th:replace="public/public_js::pub_js"></th:block>
-
-
+<style type="text/css">
+.detail-hd {
+	padding: 18px 16px 10px;
+	background: #07c160;
+	color: #fff;
+}
+.detail-hd h1 {
+	font-size: 19px;
+	margin: 0;
+	word-break: break-all;
+}
+.detail-hd .model {
+	font-size: 13px;
+	opacity: .9;
+	margin-top: 4px;
+}
+.qty-bar {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	padding: 14px 16px;
+	background: #fff;
+	border-bottom: 8px solid #f7f7f7;
+}
+.qty-bar .qty {
+	font-size: 26px;
+	font-weight: 700;
+	color: #07c160;
+}
+.qty-bar .qty small {
+	font-size: 13px;
+	color: #999;
+	font-weight: 400;
+}
+.tag {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 10px;
+	font-size: 12px;
+	background: #e8f8ee;
+	color: #07c160;
+}
+.weui-cells__title {
+	margin-top: 12px;
+}
+.agent-yes {
+	background: #fff7e6;
+	color: #fa8c16;
+}
+.empty {
+	text-align: center;
+	color: #999;
+	padding: 50px 0;
+}
+</style>
 </head>
 
-<body  class="page-bg">
+<body class="page-bg">
 
-<div class="page-hd">
-    <h1 class="page-hd-title">
-        支付场景
-    </h1>
-    <p class="page-hd-desc">输入支付/支付表单/订单显示</p>
+<div th:if="${stock == null}" class="empty">未找到该库存记录，可能已被删除。</div>
+
+<div th:if="${stock != null}">
+	<div class="detail-hd">
+		<h1 th:text="${stock.name}">设备名称</h1>
+		<div class="model" th:text="${stock.model} ? '型号：' + ${stock.model} : '（无型号）'">型号</div>
+	</div>
+
+	<div class="qty-bar">
+		<div>
+			<span class="qty" th:text="${stock.inventory != null ? #numbers.formatDecimal(stock.inventory, 0, 2, 'COMMA') : '0'}">0</span>
+			<small th:text="' ' + (${stock.unit != null} ? ${stock.unit.name} : '件')"> 件</small>
+		div>
+		<span class="tag" th:if="${stock.agent}" style="background:#fff7e6;color:#fa8c16;">代理商品</span>
+		<span class="tag" th:unless="${stock.agent}">自有商品</span>
+	</div>
+
+	<div class="weui-cells__title">基本信息</div>
+	<div class="weui-cells">
+		<div class="weui-cell">
+			<div class="weui-cell__bd">所在区域</div>
+			<div class="weui-cell__ft" th:text="${stock.area != null and stock.area.name != null} ? ${stock.area.name} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">货架号</div>
+			<div class="weui-cell__ft" th:text="${stock.goodsStorage != null and stock.goodsStorage.shelfNumber != null} ? ${stock.goodsStorage.shelfNumber} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">层</div>
+			<div class="weui-cell__ft" th:text="${stock.goodsStorage != null and stock.goodsStorage.shelflevel != null} ? ${stock.goodsStorage.shelflevel} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">系统分类</div>
+			<div class="weui-cell__ft" th:text="${stock.systemClassification != null and stock.systemClassification.name != null} ? ${stock.systemClassification.name} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">品牌</div>
+			<div class="weui-cell__ft" th:text="${stock.brand != null and stock.brand.name != null} ? ${stock.brand.name} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">供应商</div>
+			<div class="weui-cell__ft" th:text="${stock.supplier != null and stock.supplier.name != null} ? ${stock.supplier.name} : '—'">—</div>
+		</div>
+	</div>
+
+	<div class="weui-cells__title">价格与维保</div>
+	<div class="weui-cells">
+		<div class="weui-cell">
+			<div class="weui-cell__bd">单价</div>
+			<div class="weui-cell__ft" th:text="${stock.price != null and !#strings.isEmpty(stock.price)} ? ${stock.price} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">维保信息</div>
+			<div class="weui-cell__ft" th:text="${stock.maintenance != null and !#strings.isEmpty(stock.maintenance)} ? ${stock.maintenance} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">使用范围</div>
+			<div class="weui-cell__ft" th:text="${stock.scope != null and !#strings.isEmpty(stock.scope)} ? ${stock.scope} : '—'">—</div>
+		</div>
+	</div>
+
+	<div class="weui-cells__title">项目与编码</div>
+	<div class="weui-cells">
+		<div class="weui-cell">
+			<div class="weui-cell__bd">项目名称</div>
+			<div class="weui-cell__ft" th:text="${stock.entryName != null and !#strings.isEmpty(stock.entryName)} ? ${stock.entryName} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">项目编号</div>
+			<div class="weui-cell__ft" th:text="${stock.itemNo != null and !#strings.isEmpty(stock.itemNo)} ? ${stock.itemNo} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">条形码</div>
+			<div class="weui-cell__ft" th:text="${stock.barCode != null and !#strings.isEmpty(stock.barCode)} ? ${stock.barCode} : '—'">—</div>
+		</div>
+		<div class="weui-cell">
+			<div class="weui-cell__bd">入库方式</div>
+			<div class="weui-cell__ft" th:text="${stock.type == '1'} ? '电脑' : (${stock.type == '2'} ? '手机' : '—')">—</div>
+		</div>
+	</div>
+
+	<div style="height: 60px;"></div>
 </div>
 
-
-<ul class="weui-payrec">
-    <div class="weui-pay-m">
-        <li class="weui-pay-order">
-            <dl class="weui-pay-line">
-                <dd class="weui-pay-name">天朝科学商学院</dd>
-                <dt class="weui-pay-label">订 单 号：</dt><dd class="weui-pay-e">465464565665</dd>
-            </dl>
-            <dl class="weui-pay-line"><dt class="weui-pay-label">出发时间：</dt><dd class="weui-pay-e">2015年1月20日 12:20</dd></dl>
-            <dl class="weui-pay-line"><dt class="weui-pay-label">应付金额：</dt><dd class="weui-pay-e">￥315.0</dd></dl>
-
-            <div class="weui-pay-area">
-                <a href="javascript:;" class="weui-pay-c">取消订单</a>
-                <a href="javascript:;" class="weui-pay-v">立即付款</a>
-            </div>
-        </li>
-    </div>
-</ul>
+<div style="position: fixed; bottom: 0; left: 0; right: 0; padding: 8px 12px; background: #fff; border-top: 1px solid #eee;">
+	<a href="javascript:;" class="weui-btn weui-btn_default" onclick="goBack()">返回首页</a>
+</div>
 
 <div th:replace="public/public_js::public_script"></div>
 
+<script th:inline="javascript">
+	/*<![CDATA[*/
+	function goBack() {
+		if (window.history.length > 1) {
+			window.history.back();
+		} else {
+			window.location.href = path + "wechat/index";
+		}
+	}
+	/*]]>*/
+</script>
 
 </body>
 </html>

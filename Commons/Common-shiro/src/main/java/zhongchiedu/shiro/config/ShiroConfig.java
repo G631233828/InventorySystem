@@ -166,6 +166,8 @@ public class ShiroConfig {
 		filterChainDefinitionMap.put("/assets/**", "anon");
 		filterChainDefinitionMap.put("/init/**", "anon");
 		filterChainDefinitionMap.put("/tologin", "anon");
+		// 语音查库页面（独立快速查询工具，免登录直接访问；其 API 已在 /wechat/** 下免登录）
+		filterChainDefinitionMap.put("/voiceSearch.html", "anon");
 		filterChainDefinitionMap.put("index", "user,addPrincipal");
 		filterChainDefinitionMap.put("toindex", "user,addPrincipal");
 		filterChainDefinitionMap.put("/img/**", "anon");

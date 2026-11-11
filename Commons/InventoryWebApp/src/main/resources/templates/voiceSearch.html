@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>语音查库存</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:#f2f4f8;color:#1f2329;padding:16px;max-width:560px;margin:0 auto;}
+  h2{font-size:18px;text-align:center;margin:8px 0 4px;color:#07c160;}
+  .tip{font-size:13px;color:#888;text-align:center;margin-bottom:14px;line-height:1.5;}
+  .mic-btn{display:block;width:120px;height:120px;margin:14px auto;border-radius:50%;
+          background:#07c160;color:#fff;border:none;font-size:15px;font-weight:600;
+          box-shadow:0 6px 16px rgba(7,193,96,.35);transition:transform .1s,background .2s;}
+  .mic-btn:active{transform:scale(.94);}
+  .mic-btn.recording{background:#fa5151;box-shadow:0 6px 16px rgba(250,81,81,.4);animation:pulse 1s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(250,81,81,.5)}70%{box-shadow:0 0 0 16px rgba(250,81,81,0)}100%{box-shadow:0 0 0 0 rgba(250,81,81,0)}}
+  .status{text-align:center;font-size:14px;color:#576b95;min-height:22px;margin:6px 0;}
+  .heard{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .heard .label{font-size:12px;color:#999;margin-bottom:6px;}
+  .heard .text{font-size:17px;color:#1f2329;word-break:break-all;min-height:24px;outline:none;}
+  .row{display:flex;gap:10px;margin-top:10px;}
+  .btn{flex:1;padding:12px;border:none;border-radius:10px;font-size:15px;font-weight:600;}
+  .btn-search{background:#07c160;color:#fff;}
+  .btn-clear{background:#eef0f3;color:#576b95;}
+  .divider{text-align:center;color:#bbb;font-size:13px;margin:18px 0 8px;}
+  .input-row{display:flex;gap:10px;}
+  .input-row input{flex:1;padding:12px;border:1px solid #dfe2e8;border-radius:10px;font-size:15px;}
+  .result{margin-top:14px;}
+  .card{background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .card .name{font-size:16px;font-weight:600;}
+  .card .meta{font-size:13px;color:#888;margin-top:4px;display:flex;justify-content:space-between;}
+  .card .qty{color:#07c160;font-weight:700;}
+  .empty{text-align:center;color:#999;font-size:14px;padding:20px;}
+  .warn{background:#fff7e6;border:1px solid #ffe7ba;color:#ad6800;border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px;line-height:1.6;}
+  .summary{background:#eafaf0;border:1px solid #b7ebc7;color:#1a7f37;border-radius:12px;padding:12px;font-size:15px;line-height:1.6;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .btn-speak{flex:0 0 auto;background:#07c160;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600;}
+  .btn-speak:active{opacity:.85;}
+  .mode-group{display:flex;gap:8px;margin:12px 0 2px;}
+  .mode-group .mb{flex:1;padding:9px 0;border:1px solid #dfe2e8;border-radius:10px;background:#fff;font-size:13px;color:#576b95;transition:all .15s;}
+  .mode-group .mb.active{background:#07c160;color:#fff;border-color:#07c160;font-weight:600;}
+  .mode-tip{font-size:12px;color:#aaa;text-align:center;margin:2px 0 10px;}
+</style>
+</head>
+<body>
+  <h2>语音查库存</h2>
+  <div class="tip">按住下方按钮说话，例如"查一下网线"或"罗技无线键盘"<br>说完会自动识别、查库存，并<b>用语音把结果读给你听</b></div>
+
+  <div id="envWarn" class="warn" style="display:none"></div>
+
+  <button id="micBtn" class="mic-btn">按住说话</button>
+  <div class="status" id="status">点击按钮开始录音</div>
+
+  <div class="heard">
+    <div class="label">识别到的内容（可手动修改）</div>
+    <div class="text" id="heardText" contenteditable="true" placeholder="识别结果会显示在这里"></div>
+    <div class="mode-group" id="modeGroup">
+      <button class="mb active" data-mode="auto">自动</button>
+      <button class="mb" data-mode="exact">精确</button>
+      <button class="mb" data-mode="fuzzy">模糊</button>
+      <button class="mb" data-mode="pinyin">拼音</button>
+    </div>
+    <div class="mode-tip">匹配模式：自动会智能融合多种方式，查不到时自动换方式找</div>
+    <div class="row">
+      <button class="btn btn-search" id="searchBtn">查询库存</button>
+      <button class="btn btn-clear" id="clearBtn">清空</button>
+    </div>
+  </div>
+
+  <div class="divider">— 或直接输入文字查询 —</div>
+  <div class="input-row">
+    <input id="textInput" type="text" placeholder="输入设备名称或型号，如 网线">
+    <button class="btn btn-search" id="textSearchBtn" style="flex:0 0 90px">查询</button>
+  </div>
+
+  <div class="result" id="result"></div>
+
+<script>
+(function(){
+  var micBtn=document.getElementById('micBtn');
+  var statusEl=document.getElementById('status');
+  var heardText=document.getElementById('heardText');
+  var resultEl=document.getElementById('result');
+  var envWarn=document.getElementById('envWarn');
+  var recording=false, mediaRecorder=null, chunks=[], stream=null;
+
+  var base=(location.pathname.endsWith('/')?location.pathname:location.pathname+'/');
+
+  // 匹配模式（自动/精确/模糊/拼音），默认自动
+  var searchMode='auto';
+  var modeGroup=document.getElementById('modeGroup');
+  modeGroup.addEventListener('click', function(e){
+    var b=e.target;
+    while(b && b!==modeGroup && !(b.classList && b.classList.contains('mb'))){ b=b.parentNode; }
+    if(!b || b===modeGroup) return;
+    var cs=modeGroup.querySelectorAll('.mb');
+    for(var i=0;i<cs.length;i++){ cs[i].classList.remove('active'); }
+    b.classList.add('active');
+    searchMode=b.getAttribute('data-mode');
+  });
+
+  // 环境检测：getUserMedia 需要 HTTPS 或 localhost
+  var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if(!canRecord){
+    envWarn.style.display='block';
+    var httpsUrl='https://'+location.hostname+':8443'+location.pathname;
+    envWarn.innerHTML='当前环境不支持录音：浏览器要求录音必须在 <b>HTTPS</b> 下进行，而当前打开的是 HTTP 页面。<br>'
+      +'请用手机浏览器打开下面这个地址来录音查库存：<br>'
+      +'<a href="'+httpsUrl+'">'+httpsUrl+'</a><br>'
+      +'（首次打开会提示"证书不安全"，点"高级 → 继续访问"即可）。<br>'
+      +'暂时不想配置也可以直接用本页下方输入框查库存。';
+    micBtn.disabled=true; micBtn.style.opacity=.5;
+  }
+
+  micBtn.addEventListener('click', toggleRecord);
+
+  function toggleRecord(){
+    if(recording){ stopRecord(); } else { startRecord(); }
+  }
+
+  function startRecord(){
+    if(!canRecord) return;
+    statusEl.textContent='正在请求麦克风权限…';
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
+      stream=s; chunks=[];
+      var opts={};
+      // 优先 webm，其次浏览器默认
+      if(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm')) opts.mimeType='audio/webm';
+      mediaRecorder=new MediaRecorder(s, opts);
+      mediaRecorder.ondataavailable=function(e){ if(e.data && e.data.size>0) chunks.push(e.data); };
+      mediaRecorder.onstop=function(){ handleStop(); };
+      mediaRecorder.start();
+      recording=true;
+      micBtn.classList.add('recording');
+      micBtn.textContent='松开结束';
+      statusEl.textContent='正在录音…说完松手';
+    }).catch(function(err){
+      statusEl.textContent='无法访问麦克风：'+err.message;
+    });
+  }
+
+  function stopRecord(){
+    if(mediaRecorder && recording){ mediaRecorder.stop(); }
+  }
+
+  function handleStop(){
+    recording=false; micBtn.classList.remove('recording'); micBtn.textContent='按住说话';
+    if(stream){ stream.getTracks().forEach(function(t){t.stop();}); }
+    statusEl.textContent='处理音频中…';
+    var blob=new Blob(chunks);
+    blob.arrayBuffer().then(decodeAndRecognize).catch(function(e){
+      statusEl.textContent='音频读取失败：'+e.message;
+    });
+  }
+
+  function decodeAndRecognize(arrayBuf){
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      var ac=new AC();
+      ac.decodeAudioData(arrayBuf).then(function(audioBuf){
+        resampleTo16kMono(audioBuf).then(function(int16){
+          var wav=encodeWAV(int16,16000);
+          uploadWav(wav);
+        }).catch(function(e){ statusEl.textContent='转码失败：'+e.message; });
+      }).catch(function(e){
+        statusEl.textContent='音频解码失败（当前浏览器不支持该录音格式），请改用文字输入';
+      });
+    }catch(e){ statusEl.textContent='音频处理异常：'+e.message; }
+  }
+
+  function resampleTo16kMono(audioBuf, targetRate){
+    targetRate=targetRate||16000;
+    var offline=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1, Math.ceil(audioBuf.duration*targetRate), targetRate);
+    // 合并为单声道
+    var mono=offline.createBuffer(1, audioBuf.length, audioBuf.sampleRate);
+    var d=mono.getChannelData(0);
+    for(var c=0;c<audioBuf.numberOfChannels;c++){
+      var ch=audioBuf.getChannelData(c);
+      for(var i=0;i<audioBuf.length;i++){ d[i]+=ch[i]/audioBuf.numberOfChannels; }
+    }
+    var src=offline.createBufferSource();
+    src.buffer=mono; src.connect(offline.destination); src.start();
+    return offline.startRendering().then(function(rendered){
+      var ch=rendered.getChannelData(0);
+      var samples=new Int16Array(ch.length);
+      for(var i=0;i<ch.length;i++){
+        var s=Math.max(-1,Math.min(1,ch[i]));
+        samples[i]= s<0 ? s*0x8000 : s*0x7FFF;
+      }
+      return samples;
+    });
+  }
+
+  function encodeWAV(samples, sampleRate){
+    var buffer=new ArrayBuffer(44+samples.length*2);
+    var view=new DataView(buffer);
+    function ws(off,str){ for(var i=0;i<str.length;i++) view.setUint8(off+i, str.charCodeAt(i)); }
+    ws(0,'RIFF'); view.setUint32(4,36+samples.length*2,true); ws(8,'WAVE');
+    ws(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+    view.setUint32(24,sampleRate,true); view.setUint32(28,sampleRate*2,true); view.setUint16(32,2,true); view.setUint16(34,16,true);
+    ws(36,'data'); view.setUint32(40,samples.length*2,true);
+    var off=44;
+    for(var i=0;i<samples.length;i++){ view.setInt16(off, samples[i], true); off+=2; }
+    return new Blob([view],{type:'audio/wav'});
+  }
+
+  function uploadWav(wavBlob){
+    var fd=new FormData();
+    fd.append('file', wavBlob, 'rec.wav');
+    fetch(base+'recognize',{method:'POST',body:fd,cache:'no-store'}).then(function(r){return r.json();}).then(function(data){
+      if(data.status===200 || data.code===200){
+        var txt=cleanText(data.data);
+        heardText.textContent=txt||'';
+        statusEl.textContent='识别完成，点击"查询库存"';
+        doSearch(txt);
+      } else {
+        statusEl.textContent=(data.message||'识别失败')+'（可手动输入）';
+      }
+    }).catch(function(e){ statusEl.textContent='识别请求失败：'+e.message; });
+  }
+
+  function doSearch(text){
+    text=cleanText(text||heardText.textContent||'');
+    if(!text){ statusEl.textContent='请先说话或输入要查的内容'; return; }
+    resultEl.innerHTML='<div class="empty">查询中…</div>';
+    var fd=new FormData(); fd.append('text', text); fd.append('mode', searchMode);
+    fetch(base+'search',{method:'POST',body:fd,cache:'no-store'}).then(function(r){return r.json();}).then(renderResult).catch(function(e){
+      resultEl.innerHTML='<div class="empty">查询失败：'+e.message+'</div>';
+    });
+  }
+
+  function renderResult(data){
+    if(!(data.status===200||data.code===200) || !data.data){
+      lastSummary='';
+      resultEl.innerHTML='<div class="empty">'+(data.message||'未查到')+'</div>'; return;
+    }
+    var d=data.data; var list=d.list||[];
+    lastSummary = d.summary || '';
+    var html='';
+    if(lastSummary){
+      html+='<div class="summary"><span>'+escapeHtml(lastSummary)+'</span>'
+           +'<button class="btn-speak" id="reSpeakBtn">🔊 重新朗读</button></div>';
+    }
+    var matched = (d.total!=null? d.total : list.length);
+    var modesTxt = (d.matchModes && d.matchModes.length) ? ('　机制：'+d.matchModes.join('、')) : '';
+    html+='<div class="status" style="text-align:left;color:#999;margin:0 0 8px">关键词：'+(d.keyword||'')+'　匹配 '+matched+' 条'+(matched>list.length?('，显示前'+list.length+'条'):'')+modesTxt+'</div>';
+    if(list.length===0){ html+='<div class="empty">没有匹配的库存，换个名称试试</div>'; }
+    for(var i=0;i<list.length;i++){
+      var it=list[i];
+      html+='<div class="card"><div class="name">'+(it.name||'')+(it.model?(' '+it.model):'')+'</div>'
+           +'<div class="meta"><span>'+(it.area||'区域未填')+'</span>'
+           +'<span class="qty">库存 '+(it.inventory!=null?it.inventory:'?')+(it.unit&&it.unit.name?it.unit.name:(typeof it.unit==='string'?it.unit:''))+'</span></div></div>';
+    }
+    resultEl.innerHTML=html;
+    var rs=document.getElementById('reSpeakBtn');
+    if(rs){ rs.addEventListener('click', function(){ speak(lastSummary); }); }
+    // 自动朗读结果
+    if(lastSummary){ speak(lastSummary); }
+  }
+
+  // 朗读文本：优先浏览器自带 TTS（零依赖、无需外网），失败降级到后端百度TTS
+  var lastSummary='';
+  function speak(text){
+    if(!text) return;
+    if('speechSynthesis' in window){
+      try{
+        window.speechSynthesis.cancel();
+        var u=new SpeechSynthesisUtterance(text);
+        u.lang='zh-CN'; u.rate=1.0; u.pitch=1.0;
+        var vs=window.speechSynthesis.getVoices();
+        for(var i=0;i<vs.length;i++){ if(/zh|cmn|Chinese/i.test(vs[i].lang)){ u.voice=vs[i]; break; } }
+        u.onerror=function(){ speakByServer(text); };
+        window.speechSynthesis.speak(u);
+        statusEl.textContent='正在朗读结果…（可点"重新朗读"）';
+        u.onend=function(){ if(statusEl.textContent.indexOf('朗读')===0){ statusEl.textContent='查询完成'; } };
+        return;
+      }catch(e){ /* 落到后端 */ }
+    }
+    speakByServer(text);
+  }
+  function speakByServer(text){
+    fetch(base+'speak?text='+encodeURIComponent(text)).then(function(r){
+      if(r.ok) return r.blob(); throw new Error('tts');
+    }).then(function(b){
+      var url=URL.createObjectURL(b); var a=new Audio(url); a.play();
+      statusEl.textContent='正在朗读结果…（百度语音）';
+    }).catch(function(e){
+      statusEl.textContent='语音播报暂不可用（可能无外网），但结果已显示在上方';
+    });
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  // 清理识别文本：压缩内部多余空白、去首尾空白（避免 contenteditable 残留换行/空格）
+  function cleanText(s){
+    if(!s) return '';
+    return String(s).replace(/\s+/g,' ').trim();
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', function(){ doSearch(heardText.textContent); });
+  document.getElementById('clearBtn').addEventListener('click', function(){ heardText.textContent=''; resultEl.innerHTML=''; statusEl.textContent='已清空'; });
+  document.getElementById('textSearchBtn').addEventListener('click', function(){
+    var v=document.getElementById('textInput').value; doSearch(v);
+  });
+  document.getElementById('textInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ doSearch(this.value); } });
+})();
+</script>
+</body>
+</html>

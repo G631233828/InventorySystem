@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<!-- 语音查库存面板片段：在微信端首页(index.html)与独立页(voiceSearch.html)中复用 -->
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<body>
+<th:block th:fragment="voicePanel">
+	<style type="text/css">
+		.vp-card { background:#fff; border-radius:10px; margin:10px 10px 0; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+		.vp-title { font-size:16px; font-weight:600; color:#333; display:flex; align-items:center; }
+		.vp-title .dot { width:8px; height:8px; border-radius:50%; background:#07c160; margin-right:8px; }
+		.vp-tip { color:#999; font-size:12px; margin:6px 0 10px; line-height:1.5; }
+		.vp-modes { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+		.vp-mode { font-size:12px; padding:4px 10px; border-radius:14px; background:#f2f2f2; color:#666; cursor:pointer; }
+		.vp-mode.on { background:#07c160; color:#fff; }
+		.vp-row { display:flex; gap:8px; }
+		.vp-input { flex:1; border:1px solid #ddd; border-radius:8px; padding:9px 10px; font-size:14px; box-sizing:border-box; }
+		.vp-btn { border:none; border-radius:8px; padding:0 16px; font-size:14px; color:#fff; background:#07c160; white-space:nowrap; }
+		.vp-btn:active { opacity:.85; }
+		.vp-btn.gray { background:#576b95; }
+		.vp-btn:disabled { opacity:.5; }
+		.vp-rec { width:100%; margin-top:10px; border:none; border-radius:8px; padding:12px; font-size:15px; color:#fff; background:#07c160; }
+		.vp-rec.recording { background:#e64340; animation:pulse 1s infinite; }
+		@keyframes pulse { 0%{opacity:1} 50%{opacity:.55} 100%{opacity:1} }
+		.vp-status { color:#888; font-size:12px; margin:10px 0 4px; min-height:16px; }
+		.vp-summary { background:#e8f8ee; color:#07c160; border-radius:8px; padding:8px 10px; font-size:13px; margin-bottom:8px; display:none; }
+		.vp-summary button { float:right; border:none; background:transparent; color:#07c160; font-size:13px; }
+		.vp-item { background:#fafafa; border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+		.vp-item .n { font-size:14px; font-weight:600; color:#333; }
+		.vp-item .sub { color:#888; font-size:12px; margin-top:3px; }
+		.vp-item .qty { float:right; color:#07c160; font-weight:700; }
+		.vp-empty { text-align:center; color:#999; padding:18px 0; font-size:13px; }
+		.vp-warn { background:#fff7e6; border:1px solid #ffe7ba; color:#ad6800; border-radius:8px; padding:8px 10px; font-size:12px; margin-top:8px; line-height:1.6; display:none; }
+	</style>
+
+	<div class="vp-card">
+		<div class="vp-title"><span class="dot"></span>语音查库存</div>
+		<div class="vp-tip">点麦克风说话，或直接在输入框输入设备名称/型号（如"一体机A850""罗技"）。查到后点条目看详情。</div>
+
+		<div class="vp-modes">
+			<span class="vp-mode on" data-mode="auto">自动</span>
+			<span class="vp-mode" data-mode="exact">精确</span>
+			<span class="vp-mode" data-mode="fuzzy">模糊</span>
+			<span class="vp-mode" data-mode="pinyin">拼音</span>
+		</div>
+
+		<div class="vp-row">
+			<input id="vpInput" class="vp-input" placeholder="输入设备名称或型号">
+			<button id="vpSearchBtn" class="vp-btn">查询</button>
+		</div>
+
+		<button id="vpRecBtn" class="vp-rec">🎤 点击开始说话</button>
+
+		<div class="vp-status" id="vpStatus">点击麦克风开始说话，或输入后点查询</div>
+		<div class="vp-warn" id="vpWarn"></div>
+
+		<div class="vp-summary" id="vpSummary">
+			<button id="vpReplay">🔊 重读</button>
+			<span id="vpSummaryText"></span>
+		</div>
+
+		<div id="vpList"></div>
+	</div>
+
+<script>
+/*<![CDATA[*/
+(function(){
+	var RECOGNIZE = path + 'wechat/voiceSearch/recognize';
+	var SEARCH = path + 'wechat/voiceSearch/search';
+	var WXCONFIG = path + 'wechat/getWxConfig';
+	var DETAIL = path + 'wechat/voiceSearch/detail/';
+
+	var recBtn = document.getElementById('vpRecBtn');
+	var statusEl = document.getElementById('vpStatus');
+	var warnEl = document.getElementById('vpWarn');
+	var inputEl = document.getElementById('vpInput');
+	var searchBtn = document.getElementById('vpSearchBtn');
+	var listEl = document.getElementById('vpList');
+	var summaryEl = document.getElementById('vpSummary');
+	var summaryText = document.getElementById('vpSummaryText');
+	var replayBtn = document.getElementById('vpReplay');
+
+	var searchMode = 'auto';
+	var lastSummary = '';
+
+	// 模式切换
+	var modeEls = document.querySelectorAll('.vp-mode');
+	for (var i = 0; i < modeEls.length; i++) {
+		modeEls[i].onclick = function() {
+			for (var j = 0; j < modeEls.length; j++) modeEls[j].className = 'vp-mode';
+			this.className = 'vp-mode on';
+			searchMode = this.getAttribute('data-mode');
+		};
+	}
+
+	// ===== 微信环境识别 =====
+	var isWx = /MicroMessenger/i.test(navigator.userAgent) && typeof wx !== 'undefined';
+	var wxReady = false, wxRecording = false;
+	if (isWx) {
+		fetch(WXCONFIG + '?url=' + encodeURIComponent(location.href.split('#')[0]))
+			.then(function(r){ return r.json(); })
+			.then(function(res){
+				wx.config({ debug:false, appId:res.appId, timestamp:res.timestamp, nonceStr:res.nonceStr, signature:res.signature,
+					jsApiList:['startRecord','stopRecord','translateVoice','onVoiceRecordEnd','checkJsApi'] });
+				wx.ready(function(){ wxReady = true; });
+				wx.error(function(){ statusEl.innerText = '微信配置失败，将改用普通录音'; });
+			}).catch(function(){ statusEl.innerText = '微信配置获取失败，将改用普通录音'; });
+	}
+
+	// ===== 录音入口 =====
+	recBtn.onclick = function() {
+		if (isWx && wxReady) { if (!wxRecording) wxStart(); else wxStop(); }
+		else { if (!mediaRecording) mrStart(); else mrStop(); }
+	};
+
+	// 微信原生录音 + 免费语音识别
+	function wxStart() {
+		wx.startRecord({ success:function(){ wxRecording = true; setRecUI(true); statusEl.innerText = '正在录音…说完再点一次结束'; },
+			fail:function(){ statusEl.innerText = '微信录音启动失败'; } });
+		wx.onVoiceRecordEnd({ complete:function(res){ wxTranslate(res.localId); } });
+	}
+	function wxStop() {
+		wx.stopRecord({ success:function(res){ wxTranslate(res.localId); } });
+	}
+	function wxTranslate(localId) {
+		wxRecording = false; setRecUI(false); statusEl.innerText = '识别中…';
+		wx.translateVoice({ localId:localId, isShowProgressTips:1, complete:function(res){
+			var t = (res.translateResult || '').replace(/[。.\s]+$/, '').trim();
+			if (!t) { statusEl.innerText = '识别为空，可直接输入'; return; }
+			inputEl.value = t; doSearch(t);
+		} });
+	}
+
+	// 通用 MediaRecorder（钉钉/普通浏览器），上传百度识别
+	var mr = null, chunks = [], mediaRecording = false, stream = null;
+	function mrStart() {
+		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+			warnEl.style.display = 'block';
+			warnEl.innerHTML = '当前环境不支持录音（需 HTTPS 且浏览器支持 MediaRecorder）。<br>可直接在上方输入框查询。';
+			return;
+		}
+		navigator.mediaDevices.getUserMedia({ audio:true }).then(function(s){
+			stream = s; chunks = []; mr = new MediaRecorder(s);
+			mr.ondataavailable = function(e){ if (e.data.size > 0) chunks.push(e.data); };
+			mr.onstop = mrOnStop; mr.start(); mediaRecording = true; setRecUI(true);
+			statusEl.innerText = '正在录音…说完再点一次结束';
+		}).catch(function(err){ statusEl.innerText = '无法访问麦克风：' + err.message; });
+	}
+	function mrStop() {
+		if (mr && mediaRecording) { mr.stop(); mediaRecording = false; setRecUI(false); statusEl.innerText = '识别中…';
+			if (stream) stream.getTracks().forEach(function(t){ t.stop(); }); }
+	}
+	function mrOnStop() {
+		var blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+		convertToWav(blob).then(function(wavBlob){
+			var fd = new FormData(); fd.append('audio', wavBlob, 'record.wav');
+			fetch(RECOGNIZE, { method:'POST', body:fd })
+				.then(function(r){ return r.json(); })
+				.then(function(res){
+					if (res.status !== 200) { statusEl.innerText = '识别失败：' + (res.msg||''); return; }
+					var t = (res.data && res.data.text) || '';
+					if (!t) { statusEl.innerText = '识别为空，可直接输入'; return; }
+					inputEl.value = t; doSearch(t);
+				}).catch(function(e){ statusEl.innerText = '识别请求失败：' + e.message; });
+		}).catch(function(e){ statusEl.innerText = '音频转换失败：' + e.message; });
+	}
+
+	function setRecUI(on) {
+		if (on) { recBtn.innerText = '⏹ 点击结束'; recBtn.classList.add('recording'); }
+		else { recBtn.innerText = '🎤 点击开始说话'; recBtn.classList.remove('recording'); }
+	}
+
+	// 16k 单声道 WAV（百度短语音要求）
+	function convertToWav(blob) {
+		return new Promise(function(resolve, reject){
+			var reader = new FileReader();
+			reader.onload = function(){
+				var AC = window.AudioContext || window.webkitAudioContext;
+				var ctx = new AC();
+				ctx.decodeAudioData(reader.result.slice(0)).then(function(buffer){
+					var mono = buffer.numberOfChannels > 1 ? mixToMono(buffer) : buffer.getChannelData(0);
+					var resampled = resample(mono, buffer.sampleRate, 16000);
+					resolve(new Blob([encodeWAV(resampled, 16000)], { type:'audio/wav' }));
+				}).catch(function(e){ reject(e); });
+			};
+			reader.onerror = function(e){ reject(e); };
+			reader.readAsArrayBuffer(blob);
+		});
+	}
+	function mixToMono(b){ var len=b.length, o=new Float32Array(len);
+		for(var c=0;c<b.numberOfChannels;c++){ var d=b.getChannelData(c); for(var i=0;i<len;i++) o[i]+=d[i]; }
+		for(var i=0;i<len;i++) o[i]/=b.numberOfChannels; return o; }
+	function resample(input,from,to){ if(from===to) return input;
+		var ratio=from/to, len=Math.round(input.length/ratio), o=new Float32Array(len);
+		for(var i=0;i<len;i++) o[i]=input[Math.floor(i*ratio)]; return o; }
+	function encodeWAV(samples,rate){ var buf=new ArrayBuffer(44+samples.length*2), v=new DataView(buf);
+		function ws(o,s){ for(var i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); }
+		ws(0,'RIFF'); v.setUint32(4,36+samples.length*2,true); ws(8,'WAVE'); ws(12,'fmt ');
+		v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,rate,true);
+		v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); ws(36,'data');
+		v.setUint32(40,samples.length*2,true);
+		var off=44; for(var i=0;i<samples.length;i++){ var s=Math.max(-1,Math.min(1,samples[i]));
+			v.setInt16(off, s<0?s*0x8000:s*0x7FFF, true); off+=2; } return buf; }
+
+	// ===== 查询 + 渲染 =====
+	searchBtn.onclick = function() {
+		var t = inputEl.value.trim();
+		if (!t) { statusEl.innerText = '请输入设备名称或型号'; return; }
+		doSearch(t);
+	};
+	inputEl.addEventListener('keydown', function(e){ if (e.key === 'Enter') searchBtn.onclick(); });
+
+	replayBtn.onclick = function() { speak(lastSummary); };
+
+	function doSearch(text) {
+		statusEl.innerText = '查询中…';
+		var fd = new FormData(); fd.append('text', text); fd.append('mode', searchMode);
+		fetch(SEARCH, { method:'POST', body:fd })
+			.then(function(r){ return r.json(); })
+			.then(function(res){
+				if (res.status !== 200) { statusEl.innerText = '查询失败：' + (res.msg||''); return; }
+				var d = res.data || {};
+				renderList(d.list || []);
+				lastSummary = d.summary || '';
+				if (lastSummary) { summaryText.innerText = lastSummary; summaryEl.style.display = 'block'; speak(lastSummary); }
+				else summaryEl.style.display = 'none';
+				statusEl.innerText = '查询完成（共 ' + (d.count||0) + ' 条' + (d.matchModes && d.matchModes.length ? '，' + d.matchModes.join('/') : '') + '）';
+			}).catch(function(e){ statusEl.innerText = '查询失败：' + e.message; });
+	}
+
+	function renderList(list) {
+		if (!list.length) { listEl.innerHTML = '<div class="vp-empty">未找到匹配的库存，换个名称或型号试试</div>'; return; }
+		var html = '';
+		for (var i = 0; i < list.length; i++) {
+			var s = list[i];
+			var area = (s.area && s.area.name) ? s.area.name : '—';
+			var unit = (s.unit && s.unit.name) ? s.unit.name : '';
+			var qty = (s.inventory != null) ? s.inventory : 0;
+			html += '<a class="vp-item" href="' + DETAIL + encodeURIComponent(s.id) + '">'
+				+ '<span class="qty">' + qty + (unit ? unit : '') + '</span>'
+				+ '<div class="n">' + escapeHtml(s.name || '') + (s.model ? '（' + escapeHtml(s.model) + '）' : '') + '</div>'
+				+ '<div class="sub">区域：' + escapeHtml(area) + '</div></a>';
+		}
+		listEl.innerHTML = html;
+	}
+
+	function escapeHtml(s){ return String(s).replace(/[&<>"]/g, function(c){
+		return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+	// 浏览器自带语音朗读（中文 Android Chrome 一般可用；iOS 需系统中文语音包）
+	function speak(text) {
+		if (!text) return;
+		try {
+			if (!window.speechSynthesis) return;
+			window.speechSynthesis.cancel();
+			var u = new SpeechSynthesisUtterance(text);
+			u.lang = 'zh-CN'; u.rate = 1.0;
+			window.speechSynthesis.speak(u);
+		} catch (e) {}
+	}
+})();
+/*]]>*/
+</script>
+</th:block>
+</body>
+</html>

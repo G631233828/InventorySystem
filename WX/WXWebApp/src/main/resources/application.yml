@@ -1,10 +1,10 @@
 wx:
   mp:
     configs:
-      - appId: wx40d294a89bcd9fcb
-        secret: e48b8b33730cb8bf7ed2aa26e671549b
-        token: zhongchi
-        aesKey: HbQ8Z0VJjGXgc5AmyuBMpqmDDj2YJJgNEPVFrDbjoZ2#        tmpDirFile: D://AAA
+      - appId: ${WX_MP_APPID:wx40d294a89bcd9fcb}
+        secret: ${WX_MP_SECRET:e48b8b33730cb8bf7ed2aa26e671549b}
+        token: ${WX_MP_TOKEN:zhongchi}
+        aesKey: "${WX_MP_AESKEY:HbQ8Z0VJjGXgc5AmyuBMpqmDDj2YJJgNEPVFrDbjoZ2#}"
         tmpDirFile: /zc/
         
    
@@ -53,4 +53,12 @@ templateId5: y5kwcslXvc-cG-c-rEuj_yO4_wo10PScim6sBa1qt2c
 templateId6: z5pkfZs_y4qFX1Z1EpRPbbUuAHSeqBIhAbqly-Qs5t8
 #维修完成通知
 templateId7: vEq7MuWEONNo7vBwI-6fibuEFUMwuPHPUAzQmmbEE64
+
+# 百度短语音识别（语音查库存）
+# 默认值便于本地直接调试；正式环境建议用环境变量 BAIDU_ASR_APP_ID / BAIDU_ASR_API_KEY / BAIDU_ASR_SECRET_KEY 注入
+baidu:
+  asr:
+    app-id: ${BAIDU_ASR_APP_ID:124658205}
+    api-key: ${BAIDU_ASR_API_KEY:6ogjcsf9jWdFdsYWhMDkqDSW}
+    secret-key: ${BAIDU_ASR_SECRET_KEY:UiUosli7rgJEGux2kHHAmsRMELga20it}
 

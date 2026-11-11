@@ -29,8 +29,9 @@
 		<!-- 引入搜索框 -->
 		<!-- <th:block th:replace="component/search::searchBar"></th:block> -->
 		<div class="weui-tab__panel tab_top">
-			<div id="c0" class="weui-tab__content">
-				<div class="weui-grids">
+		<div id="c0" class="weui-tab__content">
+			<th:block th:replace="wechat/voiceSearchPanel::voicePanel"></th:block>
+			<div class="weui-grids">
 					<shiro:hasPermission name="stock:list">
 						<a href="javascript:;" onclick="return toPage('wechat/stocks')"
 							class="weui-grid js_grid">
