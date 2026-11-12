@@ -119,6 +119,10 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 				this.save(stock);
 			} else {
 				// insert
+				// 新增时前端可能回传 id=""；非 null 的空串会让 Mongo 直接写入 _id:""，
+				// 后续所有按 id 查询（如统计剩余可领数）都会抛 invalid hexadecimal ObjectId。
+				// 统一置 null，交给 Mongo 自动生成 ObjectId。
+				stock.setId(null);
 				stock.setUpdateTime(new Date());
 				stock.setInventory(Math.round(stock.getInventory() * 100) / 100.0);
 				this.insert(stock);
@@ -621,7 +625,10 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 				}
 				importStock.setUnit(unit);
 				String entryName = resultexcel[i][j + 7].trim();
-//				importStock.setEntryName(entryName);// 项目名称
+				// 项目名称必须写入 stock.entryName：库存管理列表按该字段展示。
+				// 历史版本此行被注释、只设了 @Transient 的 pname（仅给库存统计用，不入库），
+				// 导致批量导入的库存记录项目名称永远为空。
+				importStock.setEntryName(entryName);
 				//用到新项目管理 去匹配项目名称
 				Pname pname = null;
 				if (Common.isNotEmpty(entryName)) {

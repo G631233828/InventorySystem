@@ -248,8 +248,13 @@ public class PickUpApplicationServiceImpl extends GeneralServiceImpl<PickUpAppli
 
 	@Override
 	public List<PickUpApplication> findPickUpApplicationsByStockId(String stockId) {
+		// 防御：历史脏数据或前端空 id 可能传入 "" 等非法值，
+		// 直接 new ObjectId(...) 会抛 IllegalArgumentException 导致整个列表页 500。
+		if (stockId == null || !stockId.trim().matches("[0-9a-fA-F]{24}")) {
+			return new ArrayList<PickUpApplication>();
+		}
 		Query query = new Query();
-		query.addCriteria(Criteria.where("stock.$id").is(new ObjectId(stockId)))
+		query.addCriteria(Criteria.where("stock.$id").is(new ObjectId(stockId.trim())))
 				.addCriteria(Criteria.where("isDelete").is(false)).addCriteria(Criteria.where("isDisable").is(false))
 				.addCriteria(Criteria.where("status").ne(2));
 		return this.find(query, PickUpApplication.class);

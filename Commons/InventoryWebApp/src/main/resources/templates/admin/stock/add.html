@@ -72,12 +72,13 @@
 											id="stockForm" th:action="@{/stock}" method="post">
 											<input type="hidden" name="_method" value="put"
 												th:if="${stock!=null}" /> <input type="hidden" name="id" id="stockId"
-												th:if="${stock!=null}" th:value="${stock.id}"> <input
+												th:if="${stock!=null and stock.id!=null and stock.id!=''}" th:value="${stock.id}"> <input
 												type="hidden" id="oldname" th:value="${stock?.name}">
 											<input type="hidden" id="oldarea" th:value="${stock?.area?.id}">
 											<input type="hidden" id="oldmodel" th:value="${stock?.model}">
 												<input type="hidden" id="oldsupplier" th:value="${stock?.supplier?.id}">
-											<input type="hidden" id="entryName"  name="entryName" th:value="${stock?.entryName}">
+											<!-- 仅用于回显查看，不参与提交：避免与下方项目名称下拉同名字段被拼成 ",项目名" -->
+											<input type="hidden" id="entryNameOld" th:value="${stock?.entryName}">
 
 
 											<div class="form-group" th:if="${errorMsg != null}">
@@ -194,7 +195,7 @@
 												<label class="col-lg-1 control-label">单价：</label>
 												<div class="col-lg-6">
 													<input class="form-control" id="price"
-														placeholder="请输入设备单价" name="price" 
+														placeholder="请输入设备单价（选填）" name="price" 
 														onkeyup="this.value=this.value.replace(/[^0-9\.]/g,'')"
 														th:value="${stock?.price}">
 												</div>
@@ -413,7 +414,8 @@ var options = [], _options;
 			  			  
 			  			var options1 = [], _options1;
 
-			  			var pnamedata = [[${pnames}]]
+			  			// 编辑端点早期未传 pnames 时会得到 null，这里兜底为空数组避免 $.each 报错
+			  			var pnamedata = [[${pnames}]] || [];
 
 			  			$.each(pnamedata, function(index, item) {
 

@@ -194,7 +194,7 @@ $().ready(function() {
 			 * "goodsStorage.id" : { required : a+ "请选择存放货架位置" },
 			 */
 			price: {
-				required: a + "请输入设备单价"
+				number: a + "请输入有效的单价数字"
 			},
 			/*
 			 * maintenance : { required : a+ "请输入设备维保" },
@@ -216,27 +216,8 @@ $().ready(function() {
 
 		},
 		submitHandler:function(form){
-		// 入库校验：名称【无】括号(中/英)且单价为0时，提示是否强制入库；有括号的设备不拦截
-		var _name = $("#name").val() || "";
-		var _price = $("#price").val();
-		var _hasBracket = /[（()）]/.test(_name);
-		var _priceEmpty = (_price === undefined || _price === null || String(_price).trim() === "");
-		var _priceZero = false;
-		if(!_priceEmpty){
-			var _p = parseFloat(_price);
-			_priceZero = (!isNaN(_p) && _p === 0);
-		}
-		if(!_hasBracket && (_priceZero || _priceEmpty)){
-			// 点击"确定"=直接强制入库（单价记为0）；点击"取消"=取消本次入库
-			if(!confirm("无括号，单价为0，请确认是否入库!!\n点击“确定”强制入库（单价记为0），点击“取消”取消本次入库。")){
-				return false;
-			}
-			// 无单价的直接赋值0；单价为0保持0
-			if(_priceEmpty){
-				$("#price").val("0");
-			}
-		}
-		
+		// 库存添加/编辑页：单价为非必填，不填时由后端按 0 记账，不再弹「强制入库」确认。
+		// 入库页（in.js / stockStatistics/in）的确认提示保持不变。
 		var flag = true;
 		var stockId = $("#stockId").val();
 		if(stockId !=""||stockId!=null){

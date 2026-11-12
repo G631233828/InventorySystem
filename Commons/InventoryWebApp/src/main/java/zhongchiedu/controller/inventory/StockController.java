@@ -320,13 +320,8 @@ public class StockController {
 	public String addUser(@ModelAttribute("stock") Stock stock, HttpSession session, RedirectAttributes attr)
 
 			throws UnsupportedEncodingException {
-		// 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品
-		String priceCheck = checkPriceZeroRequiresBracket(stock.getPrice(), stock.getName());
-		if (priceCheck != null) {
-			attr.addFlashAttribute("errorMsg", priceCheck);
-			attr.addFlashAttribute("stock", stock);
-			return "redirect:/stock";
-		}
+		// 单价改为非必填（不填按 0 记账），同时归一化项目名称
+		normalizeStockFields(stock);
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		stock.setPublisher(user);// 发布人
 		this.stockService.saveOrUpdate(stock);
@@ -362,13 +357,8 @@ public class StockController {
 	@RequiresPermissions(value = "stock:edit")
 	@SystemControllerLog(description = "修改设备")
 	public String edit(@ModelAttribute("stock") Stock stock, HttpSession session, RedirectAttributes attr) throws UnsupportedEncodingException {
-		// 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品
-		String priceCheck = checkPriceZeroRequiresBracket(stock.getPrice(), stock.getName());
-		if (priceCheck != null) {
-			attr.addFlashAttribute("errorMsg", priceCheck);
-			attr.addFlashAttribute("stock", stock);
-			return "redirect:/stock" + (stock.getId() != null ? stock.getId() : "");
-		}
+		// 单价改为非必填（不填按 0 记账），同时归一化项目名称
+		normalizeStockFields(stock);
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		stock.setPublisher(user);// 发布人
 		Integer pageNo = (Integer) session.getAttribute("pageNo");
@@ -415,6 +405,10 @@ public class StockController {
 		// 计量单位
 		List<Unit> listUnits = this.unitService.findAllUnit(false);
 		model.addAttribute("units", listUnits);
+		// 编辑页与新增页共用 add.html，项目名称下拉依赖 pnames。
+		// 此前编辑端点没有传，导致下拉 0 个选项、无法选择项目。
+		List<Pname> pnames = this.pnameService.findAllName(false);
+		model.addAttribute("pnames", pnames);
 //		model.addAttribute("isestimate", false);// 预入库存标记
 		return "admin/stock/add";
 
@@ -996,31 +990,36 @@ public class StockController {
 	}
 
 	/**
-	 * 入库校验：单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品。
-	 * @param price 单价字符串（Stock.price）
-	 * @param name  设备名称（Stock.name）
-	 * @return 错误提示信息；为 null 表示校验通过
+	 * 库存添加/编辑页的字段归一化。
+	 * 1) 单价改为非必填：不填时按 0 记账。下游导出/月末统计会对 price 做
+	 *    Double.valueOf / new BigDecimal，直接存空串会抛 NumberFormatException，
+	 *    因此统一归零，既满足「可不填」也不破坏统计。
+	 * 2) 项目名称：表单曾同时存在隐藏域与多选下拉两个 name="entryName"，
+	 *    Spring 会把多个同名字段值拼成 ",项目名"（库中已有 113 条），
+	 *    与下拉选项值不一致导致编辑页回显为空。这里统一取最后一段非空值。
 	 */
-	private static String checkPriceZeroRequiresBracket(String price, String name) {
-		boolean priceZero;
-		if (price == null || price.trim().isEmpty()) {
-			priceZero = true; // 单价空视为零
-		} else {
-			try {
-				priceZero = Double.parseDouble(price.trim()) == 0.0;
-			} catch (NumberFormatException e) {
-				priceZero = false; // 非数字不在此拦截，交由后续流程处理
+	private static void normalizeStockFields(Stock stock) {
+		if (stock == null) {
+			return;
+		}
+		String price = stock.getPrice();
+		stock.setPrice(price == null || price.trim().isEmpty() ? "0" : price.trim());
+		String entryName = stock.getEntryName();
+		if (entryName != null) {
+			if (entryName.contains(",")) {
+				String[] parts = entryName.split(",");
+				String last = "";
+				for (int i = parts.length - 1; i >= 0; i--) {
+					if (parts[i] != null && !parts[i].trim().isEmpty()) {
+						last = parts[i].trim();
+						break;
+					}
+				}
+				stock.setEntryName(last);
+			} else {
+				stock.setEntryName(entryName.trim());
 			}
 		}
-		if (!priceZero) {
-			return null;
-		}
-		boolean hasBracket = name != null
-				&& (name.contains("（") || name.contains("(") || name.contains("）") || name.contains(")"));
-		if (!hasBracket) {
-			return "单价为零时，设备名称必须带括号（）以区分有单价的同类产品！";
-		}
-		return null;
 	}
 	
 	
