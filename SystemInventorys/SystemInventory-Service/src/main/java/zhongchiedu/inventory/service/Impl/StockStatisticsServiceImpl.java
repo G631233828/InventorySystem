@@ -3399,15 +3399,25 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 //			query=query.addCriteria(Criteria.where("customer").regex(Common.escapeExprSpecialWord(requestBo.getCustomer()), "i"));
 //		}
 		if (Common.isNotEmpty(requestBo.getCustomer())) {
+			// 括号归一：全角转半角，并去掉末尾可能多打的右括号，
+			// 避免用户输入与库中半角/全角括号不一致导致匹配不到客户
+			String customerKeyword = requestBo.getCustomer().trim().replace('（', '(').replace('）', ')');
+			if (customerKeyword.endsWith(")")) {
+				customerKeyword = customerKeyword.substring(0, customerKeyword.length() - 1);
+			}
 			Query squery = new Query();
-			squery.addCriteria(Criteria.where("name").regex(Common.escapeExprSpecialWord(requestBo.getCustomer()), "i"));
+			squery.addCriteria(Criteria.where("name").regex(Common.escapeExprSpecialWord(customerKeyword), "i"));
 			List<NewCustomer> customerList = this.newCustomerService.find(squery, NewCustomer.class);
-			if (!customerList.isEmpty()) {
+			if (customerList != null && !customerList.isEmpty()) {
 				query = query.addCriteria(Criteria.where("newCustomer.$id").in(customerList.stream()
 						.map(newCustomer -> new ObjectId(newCustomer.getId())).collect(Collectors.toList())));
 //				ca.orOperator(Criteria.where("newCustomer.$id").in(customerList.stream()
 //						.map(newCustomer -> new ObjectId(newCustomer.getId())).collect(Collectors.toList())));
 
+			} else {
+				// 关键修复：用户输入了客户条件但匹配不到任何客户时返回空结果，
+				// 而不是跳过该过滤条件导致把其他客户的数据都查出来
+				query = query.addCriteria(Criteria.where("newCustomer.$id").in(java.util.Collections.emptyList()));
 			}
 		}
 

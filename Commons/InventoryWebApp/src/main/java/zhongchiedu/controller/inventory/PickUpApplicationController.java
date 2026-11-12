@@ -64,6 +64,7 @@ import zhongchiedu.inventory.service.PickUpApplicationService;
 import zhongchiedu.inventory.service.PnameService;
 import zhongchiedu.inventory.service.StockService;
 import zhongchiedu.inventory.service.Impl.AreaServiceImpl;
+import zhongchiedu.inventory.service.Impl.ColumnServiceImpl;
 import zhongchiedu.inventory.service.Impl.GoodsStorageServiceImpl;
 import zhongchiedu.inventory.service.Impl.SupplierServiceImpl;
 import zhongchiedu.inventory.service.Impl.UnitServiceImpl;
@@ -105,16 +106,30 @@ public class PickUpApplicationController {
 	
 	private @Autowired RedisTemplate redisTemplate;
 
+	private @Autowired ColumnServiceImpl columnService;
+
 	@Value("${templateId3}")
 	private String templateId3;
 	@Value("${templateId1}")
 	private String templateId1;
 
+	/**
+	 * 预出库管理「显示列」设置。独立模块标识 pickUpApplication，不再写入 stock 模块导致互相串扰。
+	 */
+	@RequestMapping(value = "/pickUpApplication/columns", method = RequestMethod.GET, produces = "application/json;charset=UTF-8")
+	@ResponseBody
+	public BasicDataResult editColumns(@RequestParam(value = "column", defaultValue = "") String column,
+			@RequestParam(value = "flag", defaultValue = "false") boolean flag, HttpSession session) {
+		User user = (User) session.getAttribute(Contents.USER_SESSION);
+		return this.columnService.editColumns("pickUpApplication", column, flag,
+				user != null ? user.getId() : "");
+	}
+
 	@GetMapping("pickUpApplications")
 	@RequiresPermissions(value = "pickUpApplication:list")
 	@SystemControllerLog(description = "查询所有待出库管理")
 	public String prestock(@RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo, Model model,
-			@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize, HttpSession session,
+			@RequestParam(value = "pageSize", defaultValue = "50") Integer pageSize, HttpSession session,
 			@RequestParam(value = "status", defaultValue = "") String status,
 			@RequestParam(value = "pnameid", defaultValue = "") String pnameid,
 			@RequestParam(value = "customerid", defaultValue = "") String customerid,
@@ -213,6 +228,12 @@ public class PickUpApplicationController {
 //	                )).values(); // 获取Map的值，即不重复的Stock集合
 		
 		model.addAttribute("pageList", pagination);
+
+		// 显示列设置：按「模块 + 当前用户」持久化，刷新页面/重新登录后仍保持用户上次选择
+		User loginUser = (User) session.getAttribute(Contents.USER_SESSION);
+		List<String> listColums = this.columnService.findColumns("pickUpApplication",
+				loginUser != null ? loginUser.getId() : "");
+		model.addAttribute("listColums", listColums);
 
 		List<Area> areas = this.areaService.findAllArea(false);
 		model.addAttribute("areas", areas);
@@ -856,10 +877,9 @@ public class PickUpApplicationController {
 	                                           @RequestParam(value = "description",required = false,defaultValue = "")String description,
 	                                           // =========新增接收项目经理参数=========
 	                                           @RequestParam(value = "personInCharge",required = false,defaultValue = "") String personInCharge,
-	                                           // =========新增：批量修改 项目名称/客户/领料人/发布人=========
+	                                           // =========新增：批量修改 项目名称/客户/领料人（不含发布人，发布人不可修改）=========
 	                                           @RequestParam(value = "pnameid",required = false,defaultValue = "") String pnameid,
 	                                           @RequestParam(value = "newCustomerid",required = false,defaultValue = "") String newCustomerid,
-	                                           @RequestParam(value = "publisherid",required = false,defaultValue = "") String publisherid,
 	                                           @RequestParam(value = "accepter",required = false,defaultValue = "") String accepter
 	) {
 	    List<String> array = Arrays.asList(stockid.split(","));
@@ -875,7 +895,7 @@ public class PickUpApplicationController {
 	        if(Common.isNotEmpty(personInCharge)){
 	            p.setPersonInCharge(personInCharge);
 	        }
-	        // =========新增：批量修改 项目名称/客户/领料人/发布人=========
+	        // =========新增：批量修改 项目名称/客户/领料人（不含发布人，发布人不可修改）=========
 	        if(Common.isNotEmpty(pnameid)){
 	            Pname pn = new Pname();
 	            pn.setId(pnameid);
@@ -885,11 +905,6 @@ public class PickUpApplicationController {
 	            NewCustomer nc = new NewCustomer();
 	            nc.setId(newCustomerid);
 	            p.setNewCustomer(nc);
-	        }
-	        if(Common.isNotEmpty(publisherid)){
-	            User pub = new User();
-	            pub.setId(publisherid);
-	            p.setPublisher(pub);
 	        }
 	        if(Common.isNotEmpty(accepter)){
 	            p.setAccepter(accepter);
@@ -962,9 +977,14 @@ public class PickUpApplicationController {
 		if (qty != null) {
 			query.addCriteria(Criteria.where("estimatedIssueQuantity").is(qty));
 		}
-		query.addCriteria(Criteria.where("status").is(2)); // 已出库
+		// 不限状态：预出库申请(status=1)、已出库(status=2)、部分出库(status=3)都算历史记录。
+		// 连续两次"批量预出库"时第一次产生的是 status=1，若只查 status=2 则第二次不会提醒。
 		if (Common.isNotEmpty(excludeId)) {
-			query.addCriteria(Criteria.where("id").ne(excludeId));
+			try {
+				query.addCriteria(Criteria.where("_id").ne(new ObjectId(excludeId)));
+			} catch (Exception e) {
+				// 非法id时忽略排除条件
+			}
 		}
 		List<PickUpApplication> list = this.pickUpApplicationService.find(query, PickUpApplication.class);
 		if (list == null || list.isEmpty()) {
@@ -972,13 +992,143 @@ public class PickUpApplicationController {
 		}
 		List<String> dates = new ArrayList<String>();
 		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+		long cutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L; // 仅判断30天内的重复出库
 		for (PickUpApplication p : list) {
-			if (p.getCreateTime() != null) {
+			if (p.getCreateTime() != null && p.getCreateTime().getTime() >= cutoff) {
 				dates.add(sdf.format(p.getCreateTime()));
 			}
 		}
 		Collections.sort(dates);
 		return new BasicDataResult().build(200, "发现重复出库记录", String.join("、", dates));
+	}
+
+	/**
+	 * 批量预出库重复出库提醒（库存管理-批量预出库）：
+	 * 传入公共 项目/客户 与 多条 设备+数量，返回哪些设备已出过相同记录及日期
+	 * 命中后仅提醒、不拦截（前端确认可继续保存）
+	 */
+	@RequestMapping(value = "/pickUpApplication/checkDuplicateOutboundBatch", method = RequestMethod.POST)
+	@ResponseBody
+	public BasicDataResult checkDuplicateOutboundBatch(
+			@RequestParam(required = false, defaultValue = "") String pnameId,
+			@RequestParam(required = false, defaultValue = "") String newCustomerId,
+			@RequestParam(required = false, defaultValue = "") String stockIds,
+			@RequestParam(required = false, defaultValue = "") String qtys) {
+		if (Common.isEmpty(pnameId) || Common.isEmpty(newCustomerId)
+				|| Common.isEmpty(stockIds) || Common.isEmpty(qtys)) {
+			return new BasicDataResult().build(200, "无重复出库记录", "");
+		}
+		String[] sids = stockIds.split(",");
+		String[] qs = qtys.split(",");
+		StringBuilder sb = new StringBuilder();
+		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+		for (int k = 0; k < sids.length; k++) {
+			if (Common.isEmpty(sids[k])) {
+				continue;
+			}
+			Double qty = null;
+			try {
+				qty = Double.parseDouble(qs[k]);
+			} catch (Exception e) {
+				continue;
+			}
+			Query query = new Query();
+			query.addCriteria(Criteria.where("pname.$id").is(new ObjectId(pnameId)));
+			query.addCriteria(Criteria.where("newCustomer.$id").is(new ObjectId(newCustomerId)));
+			query.addCriteria(Criteria.where("stock.$id").is(new ObjectId(sids[k])));
+			query.addCriteria(Criteria.where("estimatedIssueQuantity").is(qty));
+			// 不限状态：待出库(status=1)的预出库申请也算历史记录
+			List<PickUpApplication> list = this.pickUpApplicationService.find(query, PickUpApplication.class);
+			if (list != null && !list.isEmpty()) {
+				List<String> dates = new ArrayList<String>();
+				long cutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L; // 仅判断30天内的重复出库
+				for (PickUpApplication p : list) {
+					if (p.getCreateTime() != null && p.getCreateTime().getTime() >= cutoff) {
+						dates.add(sdf.format(p.getCreateTime()));
+					}
+				}
+				Collections.sort(dates);
+				// 仅当30天内确有记录才算重复；全部超期(dates为空)时不提示
+				if (!dates.isEmpty()) {
+					String stockName = (list.get(0).getStock() != null) ? list.get(0).getStock().getName() : sids[k];
+					if (sb.length() > 0) {
+						sb.append("；");
+					}
+					sb.append(stockName).append(" 已于 ").append(String.join("、", dates))
+							.append(" 出过相同项目/客户/数量");
+				}
+			}
+		}
+		if (sb.length() == 0) {
+			return new BasicDataResult().build(200, "无重复出库记录", "");
+		}
+		return new BasicDataResult().build(200, "发现重复出库记录", sb.toString());
+	}
+
+	/**
+	 * 批量预出库(预出库模块-batchAdd)重复出库提醒：
+	 * 根据勾选的预出库记录id，解析其 项目/客户/设备/数量，查询已出库(status=2)且30天内的相同记录，返回日期
+	 */
+	@RequestMapping(value = "/pickUpApplication/checkDuplicateOutboundBatchByIds", method = RequestMethod.POST, produces = "application/json;charset=UTF-8")
+	@ResponseBody
+	public BasicDataResult checkDuplicateOutboundBatchByIds(String ids, String qtys) {
+		if (Common.isEmpty(ids) || Common.isEmpty(qtys)) {
+			return new BasicDataResult().build(200, "无重复出库记录", "");
+		}
+		String[] sids = ids.split(",");
+		String[] qs = qtys.split(",");
+		StringBuilder sb = new StringBuilder("");
+		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+		long cutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L; // 仅判断30天内的重复出库
+		for (int k = 0; k < sids.length; k++) {
+			if (Common.isEmpty(sids[k])) {
+				continue;
+			}
+			PickUpApplication self = this.pickUpApplicationService.findOneById(sids[k], PickUpApplication.class);
+			if (self == null) {
+				continue;
+			}
+			Pname pname = self.getPname();
+			NewCustomer nc = self.getNewCustomer();
+			Stock stock = self.getStock();
+			if (pname == null || nc == null || stock == null) {
+				continue;
+			}
+			Double qty = 0.0;
+			try {
+				qty = Double.parseDouble(qs[k]);
+			} catch (Exception e) {
+				continue;
+			}
+			Query query = new Query();
+			query.addCriteria(Criteria.where("pname.$id").is(new ObjectId(pname.getId())));
+			query.addCriteria(Criteria.where("newCustomer.$id").is(new ObjectId(nc.getId())));
+			query.addCriteria(Criteria.where("stock.$id").is(new ObjectId(stock.getId())));
+			query.addCriteria(Criteria.where("estimatedIssueQuantity").is(qty));
+			// 不限状态，但排除本次记录自身，避免"自己命中自己"
+			query.addCriteria(Criteria.where("_id").ne(new ObjectId(sids[k])));
+			List<PickUpApplication> list = this.pickUpApplicationService.find(query, PickUpApplication.class);
+			if (list != null && !list.isEmpty()) {
+				List<String> dates = new ArrayList<String>();
+				for (PickUpApplication p : list) {
+					if (p.getCreateTime() != null && p.getCreateTime().getTime() >= cutoff) {
+						dates.add(sdf.format(p.getCreateTime()));
+					}
+				}
+				Collections.sort(dates);
+				if (!dates.isEmpty()) {
+					if (sb.length() > 0) {
+						sb.append("；");
+					}
+					sb.append(stock.getName()).append(" 已于 ").append(String.join("、", dates))
+							.append(" 出过相同项目/客户/数量");
+				}
+			}
+		}
+		if (sb.length() == 0) {
+			return new BasicDataResult().build(200, "无重复出库记录", "");
+		}
+		return new BasicDataResult().build(200, "发现重复出库记录", sb.toString());
 	}
 	
 	

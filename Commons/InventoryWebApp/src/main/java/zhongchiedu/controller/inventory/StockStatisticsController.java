@@ -97,7 +97,7 @@ public class StockStatisticsController {
 	@RequiresPermissions(value = "stockStatistics:list")
 	@SystemControllerLog(description = "查询库存统计")
 	public String list(@RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo, Model model,
-			@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize, HttpSession session,
+			@RequestParam(value = "pageSize", defaultValue = "50") Integer pageSize, HttpSession session,
 //			@RequestParam(value = "search", defaultValue = "") String search,
 			@ModelAttribute RequestBo requestBo
 //			@RequestParam(value = "start", defaultValue = "") String start,
@@ -130,14 +130,35 @@ public class StockStatisticsController {
 //				start, end, type, id, searchArea, searchAgent,userId,revoke,confirm,ssC);
 		Pagination<StockStatistics> pagination = this.stockStatisticsService.findpagination(pageNo,pageSize,requestBo);
 		model.addAttribute("pageList", pagination);
-		// 仅在第一条已出库记录上显示“生成出库单/出库二维码”按钮，避免每行重复
-		String firstOutboundId = "";
+		// 生成出库单/下载取货二维码/出库二维码按钮：按「项目+客户+领料人+出库日期」分组，
+		// 与后端 findStockStatisticsToCreateQrcode 生成单据的口径一致——同一张出库单只出一组按钮，
+		// 每个项目（每张出库单）在当前页各有一组按钮，而不是整页只有一组或每行都重复。
+		List<String> outboundButtonIds = new ArrayList<>();
+		Set<String> outboundGroups = new HashSet<>();
 		if (pagination != null && pagination.getDatas() != null) {
 			for (StockStatistics ss : pagination.getDatas()) {
-				if (ss.getDepotTime() != null) { firstOutboundId = ss.getId(); break; }
+				if (ss == null || ss.getId() == null || ss.getDepotTime() == null) {
+					continue;
+				}
+				// 与页面按钮的显示条件保持一致：已核对/已签名撤销的单不显示
+				if (Boolean.TRUE.equals(ss.getConfirm())) {
+					continue;
+				}
+				if (ss.isRevoke() && "one".equals(ss.getSign())) {
+					continue;
+				}
+				String pnameId = (ss.getPname() != null && ss.getPname().getId() != null) ? ss.getPname().getId() : "";
+				String customerId = (ss.getNewCustomer() != null && ss.getNewCustomer().getId() != null)
+						? ss.getNewCustomer().getId() : "";
+				String accepter = ss.getAccepter() == null ? "" : ss.getAccepter().trim();
+				String depotTime = ss.getDepotTime().length() >= 10
+						? ss.getDepotTime().substring(0, 10) : ss.getDepotTime();
+				if (outboundGroups.add(pnameId + "|" + customerId + "|" + accepter + "|" + depotTime)) {
+					outboundButtonIds.add(ss.getId());
+				}
 			}
 		}
-		model.addAttribute("firstOutboundId", firstOutboundId);
+		model.addAttribute("outboundButtonIds", outboundButtonIds);
 //		double sum = pagination.getDatas().stream().mapToDouble(StockStatistics::getInprice).sum();
 //		model.addAttribute("sum", sum);
 //		List<StockStatistics> datas = pagination.getDatas();
@@ -190,8 +211,10 @@ public class StockStatisticsController {
 	@ResponseBody
 //	@RequiresPermissions(value = {"stockStatistics:out","stockStatistics:yout"},logical = Logical.OR)
 	@SystemControllerLog(description = "设备出库")
-	public BasicDataResult batchOut(String batchid, String batchnum, String batchdescription,String personInCharge,
-			String pname, String newCustomer, String accepter, HttpSession session) {
+	public BasicDataResult batchOut(@RequestParam("batchid") String batchid, @RequestParam("batchnum") String batchnum,
+			@RequestParam("batchdescription") String batchdescription, @RequestParam("personInCharge") String personInCharge,
+			@RequestParam("pname") String pname, @RequestParam("newCustomer") String newCustomer,
+			@RequestParam("accepter") String accepter, HttpSession session) {
 
 		String[] ids = batchid.split(",");
 		String[] nums = batchnum.split(",");
@@ -216,11 +239,21 @@ public class StockStatisticsController {
 		//String orderNum = Common.getOrderNum();
 		List<Object> list = new ArrayList<>();
 
+		StringBuilder failMsg = new StringBuilder();
 		for (int i = 0; i < batchidList.size(); i++) {
 			Stock stock = this.stockService.findOneById(batchidList.get(i), Stock.class);
+			if (stock == null) {
+				failMsg.append("设备[").append(batchidList.get(i)).append("]不存在；");
+				continue;
+			}
 			StockStatistics st = new StockStatistics();
 			st.setStock(stock);
-			st.setNum(Double.valueOf(batchnumList.get(i)));
+			try {
+				st.setNum(Double.valueOf(batchnumList.get(i)));
+			} catch (NumberFormatException e) {
+				failMsg.append("设备[").append(stock.getName()).append("]出库数量不合法；");
+				continue;
+			}
 			st.setAccepter(accepter);
 			st.setPersonInCharge(personInCharge);
 //			st.setProjectName(batchprojectName);
@@ -235,6 +268,11 @@ public class StockStatisticsController {
 			st.setInOrOut(false);
 			//st.setOutboundOrder(orderNum);
 			BasicDataResult r = this.stockStatisticsService.inOrOutstockStatistics(st, user);
+			if (r == null || r.getStatus() != 200 || r.getData() == null) {
+				failMsg.append("设备[").append(stock.getName()).append("]出库失败：")
+						.append(r == null ? "未知错误" : r.getMsg()).append("；");
+				continue;
+			}
 			StockStatistics statics = (StockStatistics) r.getData();
 
 			List<PickUpApplication> pickUpApplication = this.pickUpApplicationService.findPickUpApplicationsByStockId(stock.getId());
@@ -268,7 +306,15 @@ public class StockStatisticsController {
 		// 出库成功清除session
 		session.removeAttribute(Contents.STOCK_LIST);
 
-		return new BasicDataResult(200, "批量出库成功!", list);
+		if (list.isEmpty()) {
+			return new BasicDataResult(400,
+					failMsg.length() > 0 ? failMsg.toString() : "批量出库失败，请检查出库数量与库存！", null);
+		}
+		String msg = "批量出库成功!";
+		if (failMsg.length() > 0) {
+			msg = "部分设备出库成功，以下未出库：" + failMsg.toString();
+		}
+		return new BasicDataResult(200, msg, list);
 	}
 
 	@RequestMapping(value = "/stockStatistics/findStock", method = RequestMethod.POST, produces = "application/json;charset=UTF-8")
@@ -284,6 +330,24 @@ public class StockStatisticsController {
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		
 		return this.columnService.editColumns("stockStatistics", column, flag,user.getId());
+	}
+
+	/**
+	 * 一键预设（入库显示列 / 出库显示列）的批量端点。
+	 * 前端一次请求提交「要隐藏的列」和「要显示的列」，后端原子写入唯一一条记录，
+	 * 避免旧实现中循环 selectColumn 并发发 20+ 个请求造成的丢失更新。
+	 */
+	@RequestMapping(value = "/stockStatistics/columnsBatch", method = RequestMethod.GET, produces = "application/json;charset=UTF-8")
+	@ResponseBody
+	public BasicDataResult columnsBatch(
+			@RequestParam(value = "clear", defaultValue = "") String clear,
+			@RequestParam(value = "show", defaultValue = "") String show,
+			HttpSession session) {
+		User user = (User) session.getAttribute(Contents.USER_SESSION);
+		if (user == null) {
+			return BasicDataResult.build(400, "登录已失效", "");
+		}
+		return this.columnService.setColumns("stockStatistics", clear, show, user.getId());
 	}
 
 	@RequestMapping(value = "/stockStatistics/revoke", method = RequestMethod.GET, produces = "application/json;charset=UTF-8")

@@ -133,7 +133,11 @@
 <!--                                    </button>-->
 
                                     <button class="btn btn-default" th:onclick="|return toExportTJ('${Bo}')|">
-                                        <i class="entypo-export"> </i>导出库存报表(新增)
+                                        <i class="entypo-export"> </i>导出库存报表（合并）
+                                    </button>
+
+                                    <button class="btn btn-default" th:onclick="|return toExportTJSplit('${Bo}')|">
+                                        <i class="entypo-export"> </i>导出库存报表（分）
                                     </button>
 
 

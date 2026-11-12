@@ -36,124 +36,125 @@
                                         <tbody>
                                             <tr>
                                                 <td class="numeric">设备名称</td>
-                                                <td class="numeric" onclick="return selectColumn('stockName');"><input type="checkbox" th:checked="${#lists.contains(listColums,'stockName')}?'checked':'false'" id="ch_stockName"></td>
+                                                <td class="numeric" onclick="return selectColumn('stockName', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'stockName')}?'checked':'false'" id="ch_stockName"></td>
 												<td class="numeric">设备型号</td>
-												<td class="numeric" onclick="return selectColumn('stockModel');"><input type="checkbox" th:checked="${#lists.contains(listColums,'stockModel')}?'checked':'false'" id="ch_stockModel"></td>
+												<td class="numeric" onclick="return selectColumn('stockModel', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'stockModel')}?'checked':'false'" id="ch_stockModel"></td>
                                             </tr>
 
                                             <tr>
                                                 <td class="numeric">项目名称（新）</td>
-                                                <td class="numeric" onclick="return selectColumn('pname');"><input type="checkbox" th:checked="${#lists.contains(listColums,'pname')}?'checked':'false'" id="ch_pname"></td>
+                                                <td class="numeric" onclick="return selectColumn('pname', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'pname')}?'checked':'false'" id="ch_pname"></td>
                                                 <td class="numeric">客户（新）</td>
-                                                <td class="numeric" onclick="return selectColumn('newCustomer');"><input type="checkbox" th:checked="${#lists.contains(listColums,'newCustomer')}?'checked':'false'" id="ch_newCustomer"></td>
+                                                <td class="numeric" onclick="return selectColumn('newCustomer', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'newCustomer')}?'checked':'false'" id="ch_newCustomer"></td>
                                             </tr>
                                             <tr>
                                                 <td class="numeric">入库时间</td>
-                                             	<td class="numeric" onclick="return selectColumn('storageTime');"><input type="checkbox" th:checked="${#lists.contains(listColums,'storageTime')}?'checked':'false'" id="ch_storageTime"></td>
+                                             	<td class="numeric" onclick="return selectColumn('storageTime', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'storageTime')}?'checked':'false'" id="ch_storageTime"></td>
 												<td class="numeric">入库数量</td>
-												<td class="numeric" onclick="return selectColumn('inNum');"><input type="checkbox" th:checked="${#lists.contains(listColums,'inNum')}?'checked':'false'" id="ch_inNum"></td>
+												<td class="numeric" onclick="return selectColumn('inNum', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'inNum')}?'checked':'false'" id="ch_inNum"></td>
                                             </tr>
                                             <tr>
                                                 <td class="numeric">出库时间</td>
-                                           	    <td class="numeric" onclick="return selectColumn('depotTime');"><input type="checkbox" th:checked="${#lists.contains(listColums,'depotTime')}?'checked':'false'" id="ch_depotTime"></td>
+                                           	    <td class="numeric" onclick="return selectColumn('depotTime', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'depotTime')}?'checked':'false'" id="ch_depotTime"></td>
 												<td class="numeric">出库数量</td>
-												<td class="numeric" onclick="return selectColumn('outNum');"><input type="checkbox" th:checked="${#lists.contains(listColums,'outNum')}?'checked':'false'" id="ch_outNum"></td>
+												<td class="numeric" onclick="return selectColumn('outNum', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'outNum')}?'checked':'false'" id="ch_outNum"></td>
                                             </tr>
                                             <tr>
                                                 <td class="numeric">库存量</td>
-                                                <td class="numeric" onclick="return selectColumn('newNum');"><input type="checkbox" th:checked="${#lists.contains(listColums,'newNum')}?'checked':'false'" id="ch_newNum"></td>
+                                                <td class="numeric" onclick="return selectColumn('newNum', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'newNum')}?'checked':'false'" id="ch_newNum"></td>
 												<td class="numeric">操作人</td>
-												<td class="numeric" onclick="return selectColumn('user');"><input type="checkbox" th:checked="${#lists.contains(listColums,'user')}?'checked':'false'" id="ch_user"></td>
+												<td class="numeric" onclick="return selectColumn('user', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'user')}?'checked':'false'" id="ch_user"></td>
                                             </tr>
                                             <tr>
                                                 <td class="numeric">状态</td>
-                                                <td class="numeric" onclick="return selectColumn('revoke');"><input type="checkbox" th:checked="${#lists.contains(listColums,'revoke')}?'checked':'false'" id="ch_revoke"></td>
+                                                <td class="numeric" onclick="return selectColumn('revoke', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'revoke')}?'checked':'false'" id="ch_revoke"></td>
                                                 <td class="numeric">撤回数量</td>
-                                                <td class="numeric" onclick="return selectColumn('revokeNum');"><input type="checkbox" th:checked="${#lists.contains(listColums,'revokeNum')}?'checked':'false'" id="ch_revokeNum"></td>
+                                                <td class="numeric" onclick="return selectColumn('revokeNum', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'revokeNum')}?'checked':'false'" id="ch_revokeNum"></td>
                                             </tr>
                                         <!--     <tr>
                                                 <td class="numeric">负责人</td>
-                                                <td class="numeric" onclick="return selectColumn('personInCharge');"><input type="checkbox" th:checked="${#lists.contains(listColums,'personInCharge')}?'checked':'false'" id="ch_personInCharge"></td>
+                                                <td class="numeric" onclick="return selectColumn('personInCharge', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'personInCharge')}?'checked':'false'" id="ch_personInCharge"></td>
                                                 <td class="numeric">用于项目</td>
-                                                <td class="numeric" onclick="return selectColumn('projectName');"><input type="checkbox" th:checked="${#lists.contains(listColums,'projectName')}?'checked':'false'" id="ch_projectName"></td>
+                                                <td class="numeric" onclick="return selectColumn('projectName', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'projectName')}?'checked':'false'" id="ch_projectName"></td>
                                             </tr> -->
                                             <tr>
                                                 <td class="numeric">客户</td>
-                                                <td class="numeric" onclick="return selectColumn('customer');"><input type="checkbox" th:checked="${#lists.contains(listColums,'customer')}?'checked':'false'" id="ch_customer"></td>
+                                                <td class="numeric" onclick="return selectColumn('customer', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'customer')}?'checked':'false'" id="ch_customer"></td>
                                             <td class="numeric">区域</td>
-                                                <td class="numeric" onclick="return selectColumn('area');"><input type="checkbox" th:checked="${#lists.contains(listColums,'area')}?'checked':'false'" id="ch_area"></td>
+                                                <td class="numeric" onclick="return selectColumn('area', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'area')}?'checked':'false'" id="ch_area"></td>
                                             </tr>
                                             <tr>
 <!--                                                <td class="numeric">项目名称</td>-->
-<!--                                                <td class="numeric" onclick="return selectColumn('entryName');"><input type="checkbox" th:checked="${#lists.contains(listColums,'entryName')}?'checked':'false'" id="ch_entryName"></td>-->
+<!--                                                <td class="numeric" onclick="return selectColumn('entryName', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'entryName')}?'checked':'false'" id="ch_entryName"></td>-->
                                           <td class="numeric">计量单位</td>
-                                                <td class="numeric" onclick="return selectColumn('unit');"><input type="checkbox" th:checked="${#lists.contains(listColums,'unit')}?'checked':'false'" id="ch_unit"></td>
+                                                <td class="numeric" onclick="return selectColumn('unit', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'unit')}?'checked':'false'" id="ch_unit"></td>
                                            <td class="numeric">负责人</td>
-                                                <td class="numeric" onclick="return selectColumn('personInCharge');"><input type="checkbox" th:checked="${#lists.contains(listColums,'personInCharge')}?'checked':'false'" id="ch_personInCharge"></td>
+                                                <td class="numeric" onclick="return selectColumn('personInCharge', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'personInCharge')}?'checked':'false'" id="ch_personInCharge"></td>
                                            
                                           <!--   <td class="numeric">项目编号</td>
-                                                <td class="numeric" onclick="return selectColumn('itemNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'itemNo')}?'checked':'false'" id="ch_itemNo"></td>
+                                                <td class="numeric" onclick="return selectColumn('itemNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'itemNo')}?'checked':'false'" id="ch_itemNo"></td>
                                              --></tr>
                                             <tr>
                                                 <td class="numeric">备注</td>
-                                                <td class="numeric" onclick="return selectColumn('description');"><input type="checkbox" th:checked="${#lists.contains(listColums,'description')}?'checked':'false'" id="ch_description"></td>
+                                                <td class="numeric" onclick="return selectColumn('description', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'description')}?'checked':'false'" id="ch_description"></td>
                                             </tr>
                                          
                                                
                                         <!--     <tr>
                                                 <td class="numeric">采购发票号</td>
-                                                <td class="numeric" onclick="return selectColumn('purchaseInvoiceNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'purchaseInvoiceNo')}?'checked':'false'" id="ch_purchaseInvoiceNo"></td>
+                                                <td class="numeric" onclick="return selectColumn('purchaseInvoiceNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'purchaseInvoiceNo')}?'checked':'false'" id="ch_purchaseInvoiceNo"></td>
                                              	<td class="numeric">银行收款单号</td>
-                                                <td class="numeric" onclick="return selectColumn('receiptNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'receiptNo')}?'checked':'false'" id="ch_receiptNo"></td>
+                                                <td class="numeric" onclick="return selectColumn('receiptNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'receiptNo')}?'checked':'false'" id="ch_receiptNo"></td>
                                              </tr> -->
                                        
                                             <tr>
                                              <td class="numeric">品牌</td>
-                                                <td class="numeric" onclick="return selectColumn('brand');"><input type="checkbox" th:checked="${#lists.contains(listColums,'brand')}?'checked':'false'" id="ch_brand"></td>
+                                                <td class="numeric" onclick="return selectColumn('brand', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'brand')}?'checked':'false'" id="ch_brand"></td>
                                              	<td class="numeric">供应商</td>
-                                                <td class="numeric" onclick="return selectColumn('supplier');"><input type="checkbox" th:checked="${#lists.contains(listColums,'supplier')}?'checked':'false'" id="ch_supplier"></td>
+                                                <td class="numeric" onclick="return selectColumn('supplier', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'supplier')}?'checked':'false'" id="ch_supplier"></td>
                                              
                                              </tr>
 <!--                                            <tr>-->
 <!--                                            	<td class="numeric">银行付款单号</td>-->
-<!--                                                <td class="numeric" onclick="return selectColumn('paymentOrderNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'paymentOrderNo')}?'checked':'false'" id="ch_paymentOrderNo"></td>-->
+<!--                                                <td class="numeric" onclick="return selectColumn('paymentOrderNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'paymentOrderNo')}?'checked':'false'" id="ch_paymentOrderNo"></td>-->
 <!--                                             	-->
 <!--                                             	<td class="numeric">销售发票开具日期</td>-->
-<!--                                                <td class="numeric" onclick="return selectColumn('sailesInvoiceDate');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sailesInvoiceDate')}?'checked':'false'" id="ch_sailesInvoiceDate"></td>-->
+<!--                                                <td class="numeric" onclick="return selectColumn('sailesInvoiceDate', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sailesInvoiceDate')}?'checked':'false'" id="ch_sailesInvoiceDate"></td>-->
 <!--                                             	</tr>-->
 <!--                                            <tr>-->
                                            <!--      <td class="numeric">采购发票到票日期</td>
-                                                <td class="numeric" onclick="return selectColumn('purchaseInvoiceDate');"><input type="checkbox" th:checked="${#lists.contains(listColums,'purchaseInvoiceDate')}?'checked':'false'" id="ch_purchaseInvoiceDate"></td>
+                                                <td class="numeric" onclick="return selectColumn('purchaseInvoiceDate', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'purchaseInvoiceDate')}?'checked':'false'" id="ch_purchaseInvoiceDate"></td>
                                                 <td class="numeric">销售总金额</td>
-                                                <td class="numeric" onclick="return selectColumn('sailPrice');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sailPrice')}?'checked':'false'" id="ch_sailPrice"></td>
+                                                <td class="numeric" onclick="return selectColumn('sailPrice', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sailPrice')}?'checked':'false'" id="ch_sailPrice"></td>
                                             </tr> -->
 
                                             <tr>
                                                 <td class="numeric">采购付款申请单编码(新)</td>
-                                                <td class="numeric" onclick="return selectColumn('newItemNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'newItemNo')}?'checked':'false'" id="ch_newItemNo"></td>
+                                                <td class="numeric" onclick="return selectColumn('newItemNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'newItemNo')}?'checked':'false'" id="ch_newItemNo"></td>
                                                 <td class="numeric">领料人</td>
-                                                <td class="numeric" onclick="return selectColumn('accepter');"><input type="checkbox" th:checked="${#lists.contains(listColums,'accepter')}?'checked':'false'" id="ch_accepter"></td>
+                                                <td class="numeric" onclick="return selectColumn('accepter', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'accepter')}?'checked':'false'" id="ch_accepter"></td>
                                             </tr>
                                             <tr>
                                                 <td class="numeric">出库单号</td>
-                                                <td class="numeric" onclick="return selectColumn('outboundOrder');"><input type="checkbox" th:checked="${#lists.contains(listColums,'outboundOrder')}?'checked':'false'" id="ch_outboundOrder"></td>
-                                                <td class="numeric">备注</td>
-                                                <td class="numeric" onclick="return selectColumn('description');"><input type="checkbox" th:checked="${#lists.contains(listColums,'description')}?'checked':'false'" id="ch_description"></td>
+                                                <td class="numeric" onclick="return selectColumn('outboundOrder', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'outboundOrder')}?'checked':'false'" id="ch_outboundOrder"></td>
+                                                <!-- 「备注」已在上方出现过，此处不再重复放置，避免 id 重复导致勾选状态错乱 -->
+                                                <td class="numeric"></td>
+                                                <td class="numeric"></td>
                                             </tr>
    <tr>
                                                <!--  <td class="numeric">入库总金额</td>
-                                                <td class="numeric" onclick="return selectColumn('inprice');"><input type="checkbox" th:checked="${#lists.contains(listColums,'inprice')}?'checked':'false'" id="ch_inprice"></td>
+                                                <td class="numeric" onclick="return selectColumn('inprice', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'inprice')}?'checked':'false'" id="ch_inprice"></td>
                                              --><td class="numeric">分类</td>
-                                                <td class="numeric" onclick="return selectColumn('ssC');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssC')}?'checked':'false'" id="ch_ssC"></td>
+                                                <td class="numeric" onclick="return selectColumn('ssC', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssC')}?'checked':'false'" id="ch_ssC"></td>
                                            <td class="numeric">单价</td>
-                                                <td class="numeric" onclick="return selectColumn('price');"><input type="checkbox" th:checked="${#lists.contains(listColums,'price')}?'checked':'false'" id="inprice"></td>
+                                                <td class="numeric" onclick="return selectColumn('price', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'price')}?'checked':'false'" id="ch_price"></td>
                                              
                                              <!-- 	<td class="numeric">销售发票号</td>
-                                                <td class="numeric" onclick="return selectColumn('sailesInvoiceNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sailesInvoiceNo')}?'checked':'false'" id="ch_sailesInvoiceNo"></td> -->
+                                                <td class="numeric" onclick="return selectColumn('sailesInvoiceNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sailesInvoiceNo')}?'checked':'false'" id="ch_sailesInvoiceNo"></td> -->
                                                  </tr>
                                             <tr>
                                                 <!-- <td class="numeric">分类</td>
-                                                <td class="numeric" onclick="return selectColumn('ssC');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssC')}?'checked':'false'" id="ch_ssC"></td>
+                                                <td class="numeric" onclick="return selectColumn('ssC', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssC')}?'checked':'false'" id="ch_ssC"></td>
                                             --> </tr>
 
                                         </tbody>
@@ -166,58 +167,37 @@
 		</div>
 		
 		<script type="text/javascript">
-		
-		//var all="stockName,stockModel,pname,newCustomer,storageTime,inNum,depotTime,outNum,newNum,user,revoke,revokeNum,customer,area,unit,personInCharge,description,sign,brand,supplier,newItemNo,accepter,outboundOrder,othersign,ssC";
-		
-		function cancelColumn(){
-			
-			var all="stockName,stockModel,pname,newCustomer,storageTime,inNum,depotTime,outNum,newNum,user,revoke,revokeNum,customer,area,unit,personInCharge,description,brand,supplier,newItemNo,accepter,outboundOrder,ssC";
-			var parts = all.split(','); // 使用逗号分割字符串为数组
-			// 遍历数组并调用 selectColumn 函数
-			$.each(parts, function(index, part) {
-			 if( $("#ch_"+part).prop("checked")){
-				 selectColumn(part);
-			 }
-			});
-			
-		}
-		
-		
-		function instock(){
-			cancelColumn();
-			
-			var inst="stockName,stockModel,pname,storageTime,inNum,user,revoke,area,unit,description,supplier";
+	// 「入库显示列 / 出库显示列」一键预设
+	// 旧实现循环调用 selectColumn，会并发发出 20+ 个请求；后端是「读整条→改一列→整条save」
+	// 的非原子读改写，导致丢失更新并产生重复记录，表现为搜索/刷新后显示列错乱。
+	// 现改为一次请求提交整组列，后端原子写入唯一一条记录，成功后重载由服务端统一渲染。
+	var PRESET_SCOPE = "stockName,stockModel,pname,newCustomer,storageTime,inNum,depotTime,outNum,newNum,user,revoke,revokeNum,customer,area,unit,personInCharge,description,brand,supplier,newItemNo,accepter,outboundOrder,ssC";
+	var PRESET_IN    = "stockName,stockModel,pname,storageTime,inNum,user,revoke,area,unit,description,supplier";
+	var PRESET_OUT   = "stockName,stockModel,pname,newCustomer,depotTime,outNum,user,revoke,customer,area,unit,personInCharge,description,accepter,outboundOrder";
 
-			var inparts = inst.split(','); // 使用逗号分割字符串为数组
+	function applyColumnPreset(showCsv) {
+		$.ajax({
+			type: 'GET',
+			url: 'stockStatistics/columnsBatch',
+			data: { clear: PRESET_SCOPE, show: showCsv },
+			dataType: 'json',
+			success: function (data) {
+				if (data && data.status == 200) {
+					// 由服务端按新记录重新渲染，弹窗勾选与表格列保持完全一致
+					window.location.reload();
+				} else {
+					alert('显示列保存失败，请重试');
+				}
+			},
+			error: function () { alert('显示列保存失败，请重试'); }
+		});
+		return false;
+	}
 
-			// 遍历数组并调用 selectColumn 函数
-			$.each(inparts, function(index, part) {
-			    // 注意：这里我们假设 selectColumn 函数已经定义好了
-			    // 并且可以接受一个字符串参数
-			    selectColumn(part); // 调用函数，传递当前遍历到的部分
-			});
-
-			
-		}
-		
-		function outstock(){
-			
-			cancelColumn();
-			
-			var inst="stockName,stockModel,pname,newCustomer,depotTime,outNum,user,revoke,customer,area,unit,personInCharge,description,accepter,outboundOrder";
-			var inparts = inst.split(','); // 使用逗号分割字符串为数组
-
-			// 遍历数组并调用 selectColumn 函数
-			$.each(inparts, function(index, part) {
-			    // 注意：这里我们假设 selectColumn 函数已经定义好了
-			    // 并且可以接受一个字符串参数
-			    selectColumn(part); // 调用函数，传递当前遍历到的部分
-			});
-
-			
-		}
-		
-		</script>
+	function cancelColumn() { return applyColumnPreset(''); }
+	function instock()      { return applyColumnPreset(PRESET_IN); }
+	function outstock()     { return applyColumnPreset(PRESET_OUT); }
+	</script>
 		
 		
 		
@@ -252,51 +232,51 @@
                     <tbody>
                     <tr>
                         <td class="numeric">设备名称</td>
-                        <td class="numeric" onclick="return selectColumn('ssname');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssname')}?'checked':'false'" id="ch_ssname"></td>
+                        <td class="numeric" onclick="return selectColumn('ssname', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssname')}?'checked':'false'" id="ch_ssname"></td>
                         <td class="numeric">设备型号</td>
-                        <td class="numeric" onclick="return selectColumn('ssmodel');"><input type="checkbox" th:checked="${#lists.contains(listColums,'stockModel')}?'checked':'false'" id="ch_ssmodel"></td>
+                        <td class="numeric" onclick="return selectColumn('ssmodel', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssmodel')}?'checked':'false'" id="ch_ssmodel"></td>
                     </tr>
 
 
 <!--                     <tr>
                         <td class="numeric">用于项目</td>
-                        <td class="numeric" onclick="return selectColumn('ssprojectName');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssprojectName')}?'checked':'false'" id="ch_ssprojectName"></td>
+                        <td class="numeric" onclick="return selectColumn('ssprojectName', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssprojectName')}?'checked':'false'" id="ch_ssprojectName"></td>
                        <td class="numeric">客户</td>
-                       <td class="numeric" onclick="return selectColumn('sscustomer');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sscustomer')}?'checked':'false'" id="ch_sscustomer"></td>
+                       <td class="numeric" onclick="return selectColumn('sscustomer', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sscustomer')}?'checked':'false'" id="ch_sscustomer"></td>
                     </tr> -->
                     <tr>
                         <td class="numeric">项目名称</td>
-                        <td class="numeric" onclick="return selectColumn('ssentryName');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssentryName')}?'checked':'false'" id="ch_ssentryName"></td>
+                        <td class="numeric" onclick="return selectColumn('ssentryName', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssentryName')}?'checked':'false'" id="ch_ssentryName"></td>
                      <td class="numeric">采购付款申请单编码(新)</td>
-                        <td class="numeric" onclick="return selectColumn('ssitemNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssitemNo')}?'checked':'false'" id="ch_ssitemNo"></td>
+                        <td class="numeric" onclick="return selectColumn('ssitemNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssitemNo')}?'checked':'false'" id="ch_ssitemNo"></td>
                   
                      <!--    <td class="numeric">采购发票号</td>
-                        <td class="numeric" onclick="return selectColumn('sspurchaseInvoiceNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sspurchaseInvoiceNo')}?'checked':'false'" id="ch_sspurchaseInvoiceNo"></td>
+                        <td class="numeric" onclick="return selectColumn('sspurchaseInvoiceNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sspurchaseInvoiceNo')}?'checked':'false'" id="ch_sspurchaseInvoiceNo"></td>
                    -->  </tr>
 
                     <tr>
                     
                         <!-- <td class="numeric">银行付款单号</td>
-                        <td class="numeric" onclick="return selectColumn('sspaymentOrderNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sspaymentOrderNo')}?'checked':'false'" id="ch_sspaymentOrderNo"></td>
+                        <td class="numeric" onclick="return selectColumn('sspaymentOrderNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sspaymentOrderNo')}?'checked':'false'" id="ch_sspaymentOrderNo"></td>
                       -->   <td class="numeric">供应商</td>
-                        <td class="numeric" onclick="return selectColumn('sssupplier');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sssupplier')}?'checked':'false'" id="ch_sssupplier"></td>
+                        <td class="numeric" onclick="return selectColumn('sssupplier', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sssupplier')}?'checked':'false'" id="ch_sssupplier"></td>
                        <td class="numeric">客户</td>
-                        <td class="numeric" onclick="return selectColumn('sscustomer');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sscustomer')}?'checked':'false'" id="ch_sscustomer"></td>
+                        <td class="numeric" onclick="return selectColumn('sscustomer', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sscustomer')}?'checked':'false'" id="ch_sscustomer"></td>
                     </tr>
           <!--           <tr>
                         <td class="numeric">采购发票到票日期</td>
-                        <td class="numeric" onclick="return selectColumn('sspurchaseInvoiceDate');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sspurchaseInvoiceDate')}?'checked':'false'" id="ch_sspurchaseInvoiceDate"></td>
+                        <td class="numeric" onclick="return selectColumn('sspurchaseInvoiceDate', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sspurchaseInvoiceDate')}?'checked':'false'" id="ch_sspurchaseInvoiceDate"></td>
                         <td class="numeric">采购付款申请单编码(新)</td>
-                        <td class="numeric" onclick="return selectColumn('ssitemNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssitemNo')}?'checked':'false'" id="ch_ssitemNo"></td>
+                        <td class="numeric" onclick="return selectColumn('ssitemNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssitemNo')}?'checked':'false'" id="ch_ssitemNo"></td>
                     </tr> -->
                   <!--   <tr>
                         <td class="numeric">销售发票号</td>
-                        <td class="numeric" onclick="return selectColumn('sssailesInvoiceNo');"><input type="checkbox" th:checked="${#lists.contains(listColums,'sssailesInvoiceNo')}?'checked':'false'" id="ch_sssailesInvoiceNo"></td>
+                        <td class="numeric" onclick="return selectColumn('sssailesInvoiceNo', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'sssailesInvoiceNo')}?'checked':'false'" id="ch_sssailesInvoiceNo"></td>
                     </tr> -->
 
                   <tr>
       <td class="numeric">领料人</td>
-      <td class="numeric" onclick="return selectColumn('ssaccepter');"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssaccepter')}?'checked':'false'" id="ch_ssaccepter"></td>
+      <td class="numeric" onclick="return selectColumn('ssaccepter', event);"><input type="checkbox" th:checked="${#lists.contains(listColums,'ssaccepter')}?'checked':'false'" id="ch_ssaccepter"></td>
   </tr>
                     </tbody>
                 </table>

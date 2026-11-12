@@ -516,20 +516,19 @@ public class PreStockServiceImpl extends GeneralServiceImpl<PreStock> implements
 				// 1. 先判空（防止原始值为null），再清理所有空白字符（普通空格、全角空格、制表符等）
 				String cleanPname = (pname1 == null) ? "" : pname1.replaceAll("\\s", "").trim();
 
-				// 2. 判断清理后的字符串是否为空（空字符串/仅空白字符都算空）
+				// 2. 项目名称为空：允许为空（非必填），跳过必填校验，entryName 置空
 				if (Common.isEmpty(cleanPname)) {
-				    error += "<span class='entypo-attention'></span>导入文件过程中，第<b>&nbsp&nbsp" + (i + 1)
-				            + "行</b>出现项目名称为空，请添加！&nbsp&nbsp</br>";
-				    continue;
-				}
-
-				// 3. 用原始trim()后的名称做业务查询（保留正常的首尾空格，仅清理非法空白）
-				String queryPname = pname1.trim();
-				pname = this.pnameService.findByName(queryPname);
-				if (Common.isEmpty(pname)) {
-				    error += "<span class='entypo-attention'></span>导入文件过程中出现不存在的项目名称<b>&nbsp;&nbsp;" + queryPname
-				            + "&nbsp;&nbsp;</b>，请先添加项目名称，第<b>&nbsp&nbsp" + (i + 1) + "行</b>请手动去修改该条信息！&nbsp&nbsp</br>";
-				    continue;
+				    importPreStock.setEntryName("");
+				} else {
+				    // 3. 用原始trim()后的名称做业务查询（保留正常的首尾空格，仅清理非法空白）
+				    String queryPname = pname1.trim();
+				    pname = this.pnameService.findByName(queryPname);
+				    if (Common.isEmpty(pname)) {
+				        error += "<span class='entypo-attention'></span>导入文件过程中出现不存在的项目名称<b>&nbsp;&nbsp;" + queryPname
+				                + "&nbsp;&nbsp;</b>，请先添加项目名称，第<b>&nbsp&nbsp" + (i + 1) + "行</b>请手动去修改该条信息！&nbsp&nbsp</br>";
+				        continue;
+				    }
+				    importPreStock.setEntryName(pname1);
 				}
 				importPreStock.setSystemClassification(ssC);
 				importPreStock.setSupplier(supplier);

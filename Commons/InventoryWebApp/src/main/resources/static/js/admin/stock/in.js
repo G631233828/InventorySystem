@@ -5,9 +5,25 @@ $().ready(function() {
 		var a = "<i class='fa fa-times-circle'></i> ";
 		$("#stockStatisticsForm").validate({
 			
-			submitHandler:function(form){
-				if (flag) {
-					flag = false;
+		submitHandler:function(form){
+			// 入库校验：设备名称【无】括号(中/英)且单价为0时，提示是否强制入库；有括号的设备不拦截
+			var _name = ($("#stockName").text() || "").trim();
+			var _price = $("#price").val();
+			var _hasBracket = /[（()）]/.test(_name);
+			var _priceEmpty = (_price === undefined || _price === null || String(_price).trim() === "");
+			var _priceZero = false;
+			if(!_priceEmpty){
+				var _p = parseFloat(String(_price).trim());
+				_priceZero = (!isNaN(_p) && _p === 0);
+			}
+			if(!_hasBracket && (_priceZero || _priceEmpty)){
+				// 点击"确定"=直接强制入库（单价记为0）；点击"取消"=取消本次入库
+				if(!confirm("无括号，单价为0，请确认是否入库!!\n点击“确定”强制入库（单价记为0），点击“取消”取消本次入库。")){
+					return false;
+				}
+			}
+			if (flag) {
+				flag = false;
 				// 校验通过后通过ajax的方式提交
 				$.ajax({
 					dataType:"json",

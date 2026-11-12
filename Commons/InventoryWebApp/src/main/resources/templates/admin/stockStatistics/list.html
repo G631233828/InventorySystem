@@ -660,13 +660,13 @@
 														th:text="${stockStatistics?.revoke == true}?'已撤销':'正常'"></label>
 													</td>
 													<td class="numeric sign" id="sign"
-														th:style="${#lists.contains(listColums,'sign')}?'':'display:none;'">
+														data-fixed-column="sign">
 														<label th:if="${stockStatistics.depotTime!=null}"
 														th:style="${stockStatistics?.mysign ==null}?'color:red':'color:green'"
 														th:text="${stockStatistics?.mysign ==null}?'未签名':'已签名'"></label>
 													</td>
 													<td class="numeric othersign" id="othersign"
-														th:style="${#lists.contains(listColums,'othersign')}?'':'display:none;'">
+														data-fixed-column="othersign">
 														<label th:if="${stockStatistics.depotTime!=null}"
 														th:with="effPic=${stockStatistics?.personInCharge != null ? stockStatistics?.personInCharge : stockStatistics?.pname?.pm}"
 														th:style="${(effPic != null and effPic == stockStatistics?.accepter)} ? 'color:#999' : (${stockStatistics?.othersign == null} ? 'color:red' : 'color:green')"
@@ -720,7 +720,7 @@
 															</shiro:hasPermission>
 
 														</th:block> 													<th:block
-														th:if="${(stockStatistics?.revoke == false || stockStatistics?.sign!='one') && !stockStatistics?.confirm && stockStatistics.id == firstOutboundId}">
+														th:if="${(stockStatistics?.revoke == false || stockStatistics?.sign!='one') && !stockStatistics?.confirm && #lists.contains(outboundButtonIds, stockStatistics.id)}">
 															<button class="btn btn-default btn-sm"
 																th:if="${stockStatistics.depotTime!=null}"
 																th:id="|outbound${stockStatistics?.id}|" title="生成出库单"
@@ -800,8 +800,8 @@
 														th:style="${#lists.contains(listColums,'personInCharge')}?'':'display:none;'"></th>
 													<!-- <th class="numeric projectName"
 														th:style="${#lists.contains(listColums,'projectName')}?'':'display:none;'"></th> -->
-													<th class="numeric customer"
-														th:style="${#lists.contains(listColums,'customer')}?'':'display:none;'"></th>
+													<th class="numeric newCustomer"
+														th:style="${#lists.contains(listColums,'newCustomer')}?'':'display:none;'"></th>
 													<th class="numeric accepter"
 														th:style="${#lists.contains(listColums,'accepter')}?'':'display:none;'"></th>
 													<!-- <th class="numeric outboundOrder"

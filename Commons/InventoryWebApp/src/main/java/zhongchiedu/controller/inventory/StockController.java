@@ -97,7 +97,7 @@ public class StockController {
 	@RequiresPermissions(value = "stock:list")
 	@SystemControllerLog(description = "查询所有库存管理")
 	public String list(@RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo, Model model,
-			@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize, HttpSession session,
+			@RequestParam(value = "pageSize", defaultValue = "50") Integer pageSize, HttpSession session,
 			@ModelAttribute("errorImport") String errorImport,
 			@RequestParam(value = "search", defaultValue = "") String search,
 //			@RequestParam(value = "searchArea", defaultValue = "") String searchArea,
@@ -612,6 +612,30 @@ public class StockController {
 
 	}
 
+	/**
+	 * 导出库存报表（分）：未合并版本，复刻合并前的原始数据口径
+	 */
+	@RequestMapping(value = "/stock/exportTJSplit")
+	public void exportStockTJSplit(HttpServletResponse response,
+			@ModelAttribute RequestBo bo,
+			@RequestParam(value = "stockType", defaultValue = "") Integer stockType) {
+		try {
+			response.setContentType("application/vnd.ms-excel");
+			String name = Common.fromDateYM() + "库存报表TJ分";
+			String fileName = new String((name).getBytes("gb2312"), "ISO8859-1");
+			bo.setStockType(stockType);
+			HSSFWorkbook wb = this.stockService.exportTJSplit(name, bo);
+			response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".xls");
+			OutputStream ouputStream = response.getOutputStream();
+			wb.write(ouputStream);
+			ouputStream.flush();
+			ouputStream.close();
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
+
+	}
+
 	@Value("${upload.savedir}")
 	private String dir;
 	@Value("${qrcode.qrcodepath}")
@@ -739,7 +763,7 @@ public class StockController {
 	@RequestMapping(value = "/stock/batchOut", method = RequestMethod.POST)
 	@ResponseBody
 //	@RequiresPermissions(value = {"stockStatistics:out","stockStatistics:yout"},logical = Logical.OR)
-	public BasicDataResult batchOut(HttpSession session, String id) {
+	public BasicDataResult batchOut(HttpSession session, @RequestParam("id") String id) {
 		List list = (List) session.getAttribute(Contents.STOCK_LIST);
 		if (list == null && Common.isEmpty(id)) {
 			return new BasicDataResult(400, "获取出库列表失败，请先添加或选中出库商品！", null);

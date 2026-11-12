@@ -65,8 +65,8 @@ function batchOut(o) {
                                <td class="numeric">`+ item.model + `</td>
                                <td class="numeric">`+ (item.remainingNum).toFixed(2) + `</td>
                                <td class="numeric">
-							   <input type="hidden" name="batchid" value="`+ item.id + `"> 
-                               <input type="text" onblur="return setStockNum('`+ item.id + `')"  value="` + (item.remainingNum).toFixed(2) + `" class="form-control stockval batchout" id=stocknum_` + item.id + `   name="batchnum" >
+							   <input type="hidden" data-batchid="`+ item.id + `" value="`+ item.id + `">
+                               <input type="text" onblur="return setStockNum('`+ item.id + `')"  value="` + (item.remainingNum).toFixed(2) + `" class="form-control stockval batchout" id=stocknum_` + item.id + `>
                                </td>
                                <td class="numeric">
                                <button class="btn " type="button" onclick="return deleteStock('`+ item.id + `')" > <i  class="fa fa-trash-o">移除 </i>
@@ -441,13 +441,17 @@ function toExportTJ(Bo) {
 
 
 
-function selectColumn(o) {
+function selectColumn(o, e) {
 
 	var td = "#ch_" + o;
 	var th = "." + o;
-	var flag = $(td).is(':checked');
-	flag = flag == false ? true : false;
-	$(td).prop("checked", flag);
+	var $cb = $(td);
+	// 点在复选框本体时浏览器已完成切换；点在单元格空白处或程序化调用时手动切换
+	var fromCheckbox = !!(e && e.target && (e.target.id === "ch_" + o || e.target.tagName === "INPUT"));
+	var flag = fromCheckbox ? $cb.is(':checked') : !$cb.is(':checked');
+	if (!fromCheckbox) {
+		$cb.prop("checked", flag);
+	}
 
 	$.ajax({
 		type: 'GET',
@@ -756,3 +760,25 @@ function editStocks() {
 
 
 
+
+
+function toExportTJSplit(Bo) {
+	var bo = JSON.parse(Bo);
+	var name = returnEmpty(bo.name);
+	var ssC = returnEmpty(bo.ssC);
+	var area = returnEmpty(bo.searchArea);
+	var model = returnEmpty(bo.model);
+	var supplier = returnEmpty(bo.supplier);
+	var entryName = returnEmpty(bo.entryName);
+	var itemNo = returnEmpty(bo.itemNo);
+	var stockType=document.getElementById('stockType').value;
+	jqueryAlert({
+		'icon': getRootPath() + '/plugs/alert/img/right.png',
+		'content': "正在导出请稍等...",
+		'closeTime': 5000,
+	})
+	var areaId = $("#searchArea").val();
+	var searchAgent = $("#agent").val();
+	window.location.href = "stock/exportTJSplit?&ssC=" + ssC
+		+ "&name=" + name + "&model=" + model + "&supplier=" + supplier + "&entryName=" + entryName + "&itemNo=" + itemNo + "&searchArea=" + area + "&stockType="+stockType;
+}

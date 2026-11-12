@@ -133,13 +133,17 @@ function revoke(o){
 		
 		
 
-function selectColumn(o) {
+function selectColumn(o, e) {
 
 	var td = "#ch_" + o;
 	var th = "." + o;
-	var flag = $(td).is(':checked');
-	flag = flag == false ? true : false;
-	$(td).prop("checked", flag);
+	var $cb = $(td);
+	// 点在复选框本体时浏览器已完成切换；点在单元格空白处或程序化调用时手动切换
+	var fromCheckbox = !!(e && e.target && (e.target.id === "ch_" + o || e.target.tagName === "INPUT"));
+	var flag = fromCheckbox ? $cb.is(':checked') : !$cb.is(':checked');
+	if (!fromCheckbox) {
+		$cb.prop("checked", flag);
+	}
 
 	$.ajax({
 		type : 'GET',

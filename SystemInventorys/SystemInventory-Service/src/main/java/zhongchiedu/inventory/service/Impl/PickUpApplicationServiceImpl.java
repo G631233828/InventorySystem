@@ -3,6 +3,7 @@ package zhongchiedu.inventory.service.Impl;
 import java.io.File;
 import java.io.IOException;
 import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -443,6 +444,16 @@ public class PickUpApplicationServiceImpl extends GeneralServiceImpl<PickUpAppli
 				}
 				importPickup.setPname(pname);
 
+				// 重复出库校验：相同 项目/客户/设备/数量 已出库(status=2) 的，禁止导入该条
+				List<String> dupDates = this.findDuplicateOutboundDates(pname.getId(), newCustomer.getId(),
+						stock.getId(), Double.valueOf(n));
+				if (!dupDates.isEmpty()) {
+					error += "<span class='entypo-attention'></span>导入文件过程中第<b>&nbsp&nbsp" + (i + 1)
+							+ "行与已出库记录重复（相同项目/客户/设备/数量），已于 " + String.join("、", dupDates)
+							+ " 出库，已禁止导入该条！&nbsp&nbsp</b></br>";
+					continue;
+				}
+
 				String accepter = resultexcel[i][j + 8].trim();// 领料人
 				if (Common.isEmpty(accepter)) {
 					error += "<span class='entypo-attention'></span>导入文件过程中出现预出库领料人为空，第<b>&nbsp&nbsp" + (i + 1)
@@ -494,6 +505,38 @@ public class PickUpApplicationServiceImpl extends GeneralServiceImpl<PickUpAppli
 		}
 		log.info(error);
 		return error;
+	}
+
+	/**
+	 * 查询相同 项目/客户/设备/数量 且已出库(status=2) 的历史记录日期列表
+	 * 用于"重复出库提醒"与"批量导入重复拦截"
+	 * 仅统计最近30天内的记录（超过30天的忽略，视为不再提醒/拦截）
+	 */
+	private List<String> findDuplicateOutboundDates(String pnameId, String newCustomerId, String stockId, Double qty) {
+		List<String> empty = new ArrayList<>();
+		if (Common.isEmpty(pnameId) || Common.isEmpty(newCustomerId) || Common.isEmpty(stockId) || qty == null) {
+			return empty;
+		}
+		Query query = new Query();
+		query.addCriteria(Criteria.where("pname.$id").is(new ObjectId(pnameId)));
+		query.addCriteria(Criteria.where("newCustomer.$id").is(new ObjectId(newCustomerId)));
+		query.addCriteria(Criteria.where("stock.$id").is(new ObjectId(stockId)));
+		query.addCriteria(Criteria.where("estimatedIssueQuantity").is(qty));
+		// 不限状态：待出库(status=1)/已出库(status=2)都算历史，配合30天窗口
+		List<PickUpApplication> list = this.find(query, PickUpApplication.class);
+		if (list == null || list.isEmpty()) {
+			return empty;
+		}
+		List<String> dates = new ArrayList<>();
+		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+		long cutoff = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L; // 仅判断30天内的重复出库
+		for (PickUpApplication p : list) {
+			if (p.getCreateTime() != null && p.getCreateTime().getTime() >= cutoff) {
+				dates.add(sdf.format(p.getCreateTime()));
+			}
+		}
+		Collections.sort(dates);
+		return dates;
 	}
 
 	@Override

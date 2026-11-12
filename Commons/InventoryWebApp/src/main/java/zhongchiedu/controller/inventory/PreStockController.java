@@ -102,7 +102,7 @@ public class PreStockController {
 	@RequiresPermissions(value = "preStock:list")
 	@SystemControllerLog(description = "查询所有预库存管理")
 	public String prestock(@RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo, Model model,
-			@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize, HttpSession session,
+			@RequestParam(value = "pageSize", defaultValue = "50") Integer pageSize, HttpSession session,
 			@RequestParam(value = "search", defaultValue = "") String search,
 			@RequestParam(value = "status", defaultValue = "1") String status,
 //			@RequestParam(value = "searchArea", defaultValue = "") String searchArea,

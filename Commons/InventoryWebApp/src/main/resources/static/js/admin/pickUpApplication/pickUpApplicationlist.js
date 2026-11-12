@@ -82,17 +82,26 @@ function Export() {
 
 
 
-function selectColumn(o) {
+// 打开「显示列」弹窗（预出库管理）
+function showColumn() {
+	$("#mycolumn").modal('show');
+}
+
+function selectColumn(o, e) {
 
 	var td = "#ch_" + o;
 	var th = "." + o;
-	var flag = $(td).is(':checked');
-	flag = flag == false ? true : false;
-	$(td).prop("checked", flag);
+	var $cb = $(td);
+	// 点在复选框本体时浏览器已完成切换；点在单元格空白处或程序化调用时手动切换
+	var fromCheckbox = !!(e && e.target && (e.target.id === "ch_" + o || e.target.tagName === "INPUT"));
+	var flag = fromCheckbox ? $cb.is(':checked') : !$cb.is(':checked');
+	if (!fromCheckbox) {
+		$cb.prop("checked", flag);
+	}
 
 	$.ajax({
 		type: 'GET',
-		url: 'stock/columns',
+		url: 'pickUpApplication/columns',
 		data: "column=" + o + "&flag=" + flag,
 		dataType: 'json',
 		success: function(data) {
@@ -341,27 +350,72 @@ function showErrorMsg($input, message) {
 
 
 function  batchFormSubmit() {
-$.ajax({
-		type: 'POST',
-		url: "pickUpApplication/batchAdd",
-		dataType: "json",
-		data: $("#batchAddForm").serialize(),
-		success: function(data) {
-			if (data.status == 200) {
-			
-				jqueryAlert({
-					'icon': getRootPath() + '/plugs/alert/img/right.png',
-					'content': data.data,
-					'closeTime': 1000,
-				})
-				  location.reload();
-			} 
-
-
-
+	// 收集勾选的预出库记录，拼接为逗号分隔的单个参数（保证多条全部出库）
+	var ids = [];
+	var nums = [];
+	$("#pickuplist tr").each(function() {
+		var id = $(this).find("input[name='batchid']").val();
+		var num = $(this).find("input[name='batchnum']").val();
+		if (id) {
+			ids.push(id);
+			nums.push(num);
 		}
 	});
-
+	if (ids.length == 0) {
+		jqueryAlert({
+			'icon': getRootPath() + '/plugs/alert/img/error.png',
+			'content': "请至少添加一个出库设备！",
+			'closeTime': 2000,
+		})
+		return;
+	}
+	var doSubmit = function() {
+		$.ajax({
+			type: 'POST',
+			url: "pickUpApplication/batchAdd",
+			dataType: "json",
+			data: "batchid=" + encodeURIComponent(ids.join(",")) + "&batchnum=" + encodeURIComponent(nums.join(",")),
+			success: function(data) {
+				if (data.status == 200) {
+					jqueryAlert({
+						'icon': getRootPath() + '/plugs/alert/img/right.png',
+						'content': data.data,
+						'closeTime': 1000,
+					})
+					location.reload();
+				}
+			}
+		});
+	};
+	// 重复出库提醒：相同 项目/客户/设备/数量 已出库(status=2) 且30天内的，提醒并请确认
+	$.ajax({
+		type: 'POST',
+		url: getRootPath() + "/pickUpApplication/checkDuplicateOutboundBatchByIds",
+		dataType: "json",
+		data: "ids=" + encodeURIComponent(ids.join(",")) + "&qtys=" + encodeURIComponent(nums.join(",")),
+		success: function(res) {
+			if (res.data && res.data.length > 0) {
+				swal({
+					title: "重复出库提醒",
+					text: "以下设备已出过相同项目、相同客户、相同数量和名称：\n" + res.data + "\n是否仍然保存？",
+					type: "warning",
+					showCancelButton: true,
+					confirmButtonText: "仍然保存",
+					cancelButtonText: "取消"
+				}, function(confirm) {
+					if (confirm) {
+						doSubmit();
+					}
+				});
+			} else {
+				doSubmit();
+			}
+		},
+		error: function() {
+			// 查重异常不阻断保存
+			doSubmit();
+		}
+	});
 }
 
 
@@ -463,12 +517,6 @@ function batchEditForm() {
             return;
         }
     }
-    if($("input[name='item'][value='publisher']").prop("checked")){
-        if(!$("#_it4").val()){
-            swal({type:"warning",text:"请选择发布人"});
-            return;
-        }
-    }
 
 	var description = 	$("#_it7").val();
     var personInCharge = $("#_it8").val();
@@ -497,9 +545,6 @@ function batchEditForm() {
                     }
                     if($("input[name='item'][value='accepter']").prop("checked")){
                         $(`#${this.value}`).closest("tr").find("td:eq(6)").text($("#_it3").val());
-                    }
-                    if($("input[name='item'][value='publisher']").prop("checked")){
-                        $(`#${this.value}`).closest("tr").find("td:eq(11)").text($("#_it4 option:selected").text());
                     }
 				});
 

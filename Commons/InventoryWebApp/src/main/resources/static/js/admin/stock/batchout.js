@@ -3,11 +3,33 @@
 function batchFormSubmit() {
 	var tp = $("#type").val();
 	if (tp == "1") {
+		// 收集勾选的库存设备，拼接为逗号分隔的单个参数（保证多选全部出库）
+		var ids = [];
+		var nums = [];
+		$("#stocklist tr").each(function() {
+			var id = $(this).find("input[data-batchid]").attr("data-batchid");
+			var num = $(this).find("input[id^='stocknum_']").val();
+			if (id) {
+				ids.push(id);
+				nums.push(num);
+			}
+		});
+		if (ids.length == 0) {
+			jqueryAlert({
+				'icon': getRootPath() + '/plugs/alert/img/error.png',
+				'content': "请至少添加一个出库设备！",
+				'closeTime': 2000,
+			})
+			return;
+		}
+		var postData = $("#BatchOutstockStatisticsForm").serialize()
+			+ "&batchid=" + encodeURIComponent(ids.join(","))
+			+ "&batchnum=" + encodeURIComponent(nums.join(","));
 		$.ajax({
 			dataType: "json",
 			type: "POST",
 			url: getRootPath() + "/stockStatistics/batchOut",
-			data: $("#BatchOutstockStatisticsForm").serialize(),
+			data: postData,
 			success: function(data) {
 				if (data.status == 200) {
 					$.each(data.data, function(index, item) {
@@ -50,33 +72,96 @@ function batchFormSubmit() {
 			}
 		});
 	} else if (tp == "2") {
-		$.ajax({
-			dataType: "json",
-			type: "POST",
-			url: getRootPath() + "/pickUpApplication/batchOut",
-			data: $("#BatchOutstockStatisticsForm").serialize(),
-			success: function(data) {
-				if (data.status == 200) {
-
-					jqueryAlert({
-						'icon': getRootPath() + '/plugs/alert/img/right.png',
-						'content': data.msg,
-						'closeTime': 2000,
-					})
-					window.location.href = "pickUpApplications";
-
-				} else {
-					jqueryAlert({
-						'icon': getRootPath() + '/plugs/alert/img/error.png',
-						'content': data.msg,
-						'closeTime': 2000,
-					})
-				}
-
-
+		// 收集勾选的库存设备，拼接为逗号分隔的单个参数（保证多选全部预出库）
+		var ids = [];
+		var nums = [];
+		$("#stocklist tr").each(function() {
+			var id = $(this).find("input[data-batchid]").attr("data-batchid");
+			var num = $(this).find("input[id^='stocknum_']").val();
+			if (id) {
+				ids.push(id);
+				nums.push(num);
 			}
 		});
+		if (ids.length == 0) {
+			jqueryAlert({
+				'icon': getRootPath() + '/plugs/alert/img/error.png',
+				'content': "请至少添加一个预出库设备！",
+				'closeTime': 2000,
+			})
+			return;
+		}
+		var pname = $("#number-multiple3").val();
+		var newCustomer = $("#number-multiple4").val();
 
+		// 组装提交数据（含 batchid/batchnum），供校验与正式提交复用
+		var postData = $("#BatchOutstockStatisticsForm").serialize()
+			+ "&batchid=" + encodeURIComponent(ids.join(","))
+			+ "&batchnum=" + encodeURIComponent(nums.join(","));
+
+		var doSubmit = function() {
+			$.ajax({
+				dataType: "json",
+				type: "POST",
+				url: getRootPath() + "/pickUpApplication/batchOut",
+				data: postData,
+				success: function(data) {
+					if (data.status == 200) {
+
+						jqueryAlert({
+							'icon': getRootPath() + '/plugs/alert/img/right.png',
+							'content': data.msg,
+							'closeTime': 2000,
+						})
+						window.location.href = "pickUpApplications";
+
+					} else {
+						jqueryAlert({
+							'icon': getRootPath() + '/plugs/alert/img/error.png',
+							'content': data.msg,
+							'closeTime': 2000,
+						})
+					}
+				}
+			});
+		};
+
+		// 重复出库提醒：相同 项目/客户/设备/数量 已出库(status=2) 的，提醒并请确认
+		if (pname && newCustomer) {
+			$.ajax({
+				dataType: "json",
+				type: "POST",
+				url: getRootPath() + "/pickUpApplication/checkDuplicateOutboundBatch",
+				data: "pnameId=" + encodeURIComponent(pname)
+					+ "&newCustomerId=" + encodeURIComponent(newCustomer)
+					+ "&stockIds=" + encodeURIComponent(ids.join(","))
+					+ "&qtys=" + encodeURIComponent(nums.join(",")),
+				success: function(res) {
+					if (res.data && res.data.length > 0) {
+						swal({
+							title: "重复出库提醒",
+							text: "以下设备已出过相同项目、相同客户、相同数量和名称：\n" + res.data + "\n是否仍然保存？",
+							type: "warning",
+							showCancelButton: true,
+							confirmButtonText: "仍然保存",
+							cancelButtonText: "取消"
+						}, function(confirm) {
+							if (confirm) {
+								doSubmit();
+							}
+						});
+					} else {
+						doSubmit();
+					}
+				},
+				error: function() {
+					// 查重异常不阻断保存
+					doSubmit();
+				}
+			});
+		} else {
+			doSubmit();
+		}
 	}
 
 

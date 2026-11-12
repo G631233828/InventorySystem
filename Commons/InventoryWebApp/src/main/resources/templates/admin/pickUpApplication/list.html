@@ -123,6 +123,10 @@
 										</button>
 									</shiro:hasPermission>
 
+									<button class="btn btn-default" onclick="return showColumn()">
+										<i class="entypo-list-add"> </i>显示列
+									</button>
+
 									<button class="btn btn-default" onclick="return Export()">
 										<i class="entypo-export"> </i>导出预出库
 									</button>
@@ -213,14 +217,14 @@
 												th:text="${pbr?.userName}"></option>
 										</select> <select class="filter-status form-control" id="pageSize"
 											onchange="return searchVal()">
-											<option value="10" th:selected="${session.prepageSize == 10}">10
+											<option value="10" th:selected="${session.pickpageSize == 10}">10
 											
-											<option value="20" th:selected="${session.prepageSize == 20}">20
+											<option value="20" th:selected="${session.pickpageSize == 20}">20
 											
-											<option value="50" th:selected="${session.prepageSize == 50}">50
+											<option value="50" th:selected="${session.pickpageSize == 50}">50
 											
 											<option value="100"
-												th:selected="${session.prepageSize == 100}">100
+												th:selected="${session.pickpageSize == 100}">100
 										</select>
 
 
@@ -256,22 +260,22 @@
 														for="checkall"></label>
 												</div>
 											</th>
-											<th class="numeric" style="width: 200px;">项目</th>
-											<th class="numeric" style="width: 200px;">客户</th>
-											<th class="numeric">区域</th>
-											<th class="numeric">设备</th>
-											<th class="numeric" >型号</th>
-											<th class="numeric">领料人</th>
-											<th class="numeric">项目经理</th>
-											<th class="numeric">预出数</th>
-											<th class="numeric">实出数</th>
-											<th class="numeric">单位</th>
-											<th class="numeric">发布人</th>
-											<th class="numeric" th:if="${session.pickstatus}==2">处理人</th>
-											<th class="numeric" th:if="${session.pickstatus}==1">预计取货时间</th>
-											<th class="numeric">录入时间</th>
-											<th class="numeric">库存状态</th>
-											<th class="numeric">备注</th>
+											<th class="numeric pname" th:style="${#lists.contains(listColums,'pname')}?'width:200px;':'display:none;'">项目</th>
+											<th class="numeric newCustomer" th:style="${#lists.contains(listColums,'newCustomer')}?'width:200px;':'display:none;'">客户</th>
+											<th class="numeric area" th:style="${#lists.contains(listColums,'area')}?'':'display:none;'">区域</th>
+											<th class="numeric stockName" th:style="${#lists.contains(listColums,'stockName')}?'':'display:none;'">设备</th>
+											<th class="numeric stockModel"  th:style="${#lists.contains(listColums,'stockModel')}?'':'display:none;'">型号</th>
+											<th class="numeric accepter" th:style="${#lists.contains(listColums,'accepter')}?'':'display:none;'">领料人</th>
+											<th class="numeric personInCharge" th:style="${#lists.contains(listColums,'personInCharge')}?'':'display:none;'">项目经理</th>
+											<th class="numeric estimatedIssueQuantity" th:style="${#lists.contains(listColums,'estimatedIssueQuantity')}?'':'display:none;'">预出数</th>
+											<th class="numeric actualIssueQuantity" th:style="${#lists.contains(listColums,'actualIssueQuantity')}?'':'display:none;'">实出数</th>
+											<th class="numeric unit" th:style="${#lists.contains(listColums,'unit')}?'':'display:none;'">单位</th>
+											<th class="numeric publisher" th:style="${#lists.contains(listColums,'publisher')}?'':'display:none;'">发布人</th>
+											<th class="numeric handler" th:if="${session.pickstatus}==2" th:style="${#lists.contains(listColums,'handler')}?'':'display:none;'">处理人</th>
+											<th class="numeric pickUpTime" th:if="${session.pickstatus}==1" th:style="${#lists.contains(listColums,'pickUpTime')}?'':'display:none;'">预计取货时间</th>
+											<th class="numeric createTime" th:style="${#lists.contains(listColums,'createTime')}?'':'display:none;'">录入时间</th>
+											<th class="numeric status" th:style="${#lists.contains(listColums,'status')}?'':'display:none;'">库存状态</th>
+											<th class="numeric description" th:style="${#lists.contains(listColums,'description')}?'':'display:none;'">备注</th>
 											<th class="numeric">操作</th>
 										</tr>
 									</thead>
@@ -289,25 +293,25 @@
 													</div>
 												</td>
 
-												<td class="numeric">[[${pickupApplication?.pname?.name}]]</td>
-												<td class="numeric">[[${pickupApplication?.newCustomer?.name}]]</td>
-												<td class="numeric">[[${pickupApplication?.area?.name}]]</td>
-												<td class="numeric">[[${pickupApplication?.stock?.name}]]</td>
-												<td class="numeric">[[${pickupApplication?.stock?.model}]]</td>
-												<td class="numeric">[[${pickupApplication?.accepter}]]</td>
-												<td class="numeric">[[${pickupApplication?.personInCharge}]]</td>
-												<td class="numeric">[[${#numbers.formatDecimal(pickupApplication?.estimatedIssueQuantity, 1, 'COMMA', 2, 'POINT')}]]</td>
-												<td class="numeric">[[${#numbers.formatDecimal(pickupApplication?.actualIssueQuantity, 1, 'COMMA', 2, 'POINT')}]]</td>
-												<td class="numeric">[[${pickupApplication?.stock?.unit?.name}]]</td>
-												<td class="numeric">[[${pickupApplication?.publisher?.userName}]]</td>
-												<td class="numeric" th:if="${session.pickstatus}==2">[[${pickupApplication?.handler?.userName}]]</td>
-												<td class="numeric" th:if="${session.pickstatus}==1"
-													th:text="${#dates.format(pickupApplication.pickUpTime,'yyyy-MM-dd hh:mm')}"></td>
+												<td class="numeric pname" th:style="${#lists.contains(listColums,'pname')}?'':'display:none;'">[[${pickupApplication?.pname?.name}]]</td>
+												<td class="numeric newCustomer" th:style="${#lists.contains(listColums,'newCustomer')}?'':'display:none;'">[[${pickupApplication?.newCustomer?.name}]]</td>
+												<td class="numeric area" th:style="${#lists.contains(listColums,'area')}?'':'display:none;'">[[${pickupApplication?.area?.name}]]</td>
+												<td class="numeric stockName" th:style="${#lists.contains(listColums,'stockName')}?'':'display:none;'">[[${pickupApplication?.stock?.name}]]</td>
+												<td class="numeric stockModel" th:style="${#lists.contains(listColums,'stockModel')}?'':'display:none;'">[[${pickupApplication?.stock?.model}]]</td>
+												<td class="numeric accepter" th:style="${#lists.contains(listColums,'accepter')}?'':'display:none;'">[[${pickupApplication?.accepter}]]</td>
+												<td class="numeric personInCharge" th:style="${#lists.contains(listColums,'personInCharge')}?'':'display:none;'">[[${pickupApplication?.personInCharge}]]</td>
+												<td class="numeric estimatedIssueQuantity" th:style="${#lists.contains(listColums,'estimatedIssueQuantity')}?'':'display:none;'">[[${#numbers.formatDecimal(pickupApplication?.estimatedIssueQuantity, 1, 'COMMA', 2, 'POINT')}]]</td>
+												<td class="numeric actualIssueQuantity" th:style="${#lists.contains(listColums,'actualIssueQuantity')}?'':'display:none;'">[[${#numbers.formatDecimal(pickupApplication?.actualIssueQuantity, 1, 'COMMA', 2, 'POINT')}]]</td>
+												<td class="numeric unit" th:style="${#lists.contains(listColums,'unit')}?'':'display:none;'">[[${pickupApplication?.stock?.unit?.name}]]</td>
+												<td class="numeric publisher" th:style="${#lists.contains(listColums,'publisher')}?'':'display:none;'">[[${pickupApplication?.publisher?.userName}]]</td>
+												<td class="numeric handler" th:if="${session.pickstatus}==2" th:style="${#lists.contains(listColums,'handler')}?'':'display:none;'">[[${pickupApplication?.handler?.userName}]]</td>
+												<td class="numeric pickUpTime" th:if="${session.pickstatus}==1"
+													th:text="${#dates.format(pickupApplication.pickUpTime,'yyyy-MM-dd hh:mm')}" th:style="${#lists.contains(listColums,'pickUpTime')}?'':'display:none;'"></td>
 												<td class="numeric createTime"
-														th:text="${#dates.format(pickupApplication?.createTime, 'yyyy-MM-dd HH:mm:ss')}"></td>
-												<td class="numeric"
-													th:text="${pickupApplication?.status == 1?'待出库':pickupApplication?.status == 2?'已出库':'部分出库'}"></td>
-												<td class="numeric" th:id="|description_${pickupApplication?.id}|">[[${pickupApplication?.description}]]</td>
+														th:text="${#dates.format(pickupApplication?.createTime, 'yyyy-MM-dd HH:mm:ss')}" th:style="${#lists.contains(listColums,'createTime')}?'':'display:none;'"></td>
+												<td class="numeric status"
+													th:text="${pickupApplication?.status == 1?'待出库':pickupApplication?.status == 2?'已出库':'部分出库'}" th:style="${#lists.contains(listColums,'status')}?'':'display:none;'"></td>
+												<td class="numeric description" th:id="|description_${pickupApplication?.id}|" th:style="${#lists.contains(listColums,'description')}?'':'display:none;'">[[${pickupApplication?.description}]]</td>
 												<td class="numeric"><shiro:hasPermission
 														name="pickUpApplication:out">
 														<button class="btn btn-primary btn-xs"
@@ -404,6 +408,7 @@
 		</div>
 
 		<div th:replace="public/public::myModal"></div>
+		<div th:replace="admin/pickUpApplication/column::mycolumn"></div>
 		<div th:replace="admin/pickUpApplication/batch::mybatch"></div>
 		<div th:replace="admin/pickUpApplication/batchAdd::mybatchAdd"></div>
 			<div th:replace="admin/pickUpApplication/batchedit::edit"></div>

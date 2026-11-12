@@ -951,6 +951,23 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 	}
 
 	/**
+	 * 导出库存报表（分）：完全复刻"未要求合并之前"的导出结果。
+	 * 表头/列与合并版一致，仅分组口径回到原始版本。
+	 */
+	public HSSFWorkbook exportTJSplit(String name, RequestBo bo) {
+		HSSFWorkbook wb = new HSSFWorkbook();
+		HSSFSheet sheet = wb.createSheet(name);
+		HSSFCellStyle style = createStyle(wb);
+		List<String> title = this.title(false);
+		this.createHead(sheet, title, style, name);
+		this.createTitle(sheet, title, style);
+		this.createStockTJSplit(sheet, title, style, bo);
+		sheet.setDefaultColumnWidth(12);
+		sheet.autoSizeColumn(1, true);
+		return wb;
+	}
+
+	/**
 	 * 创建样式
 	 * 
 	 * @param wb
@@ -1187,6 +1204,79 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 		if (Common.isEmpty(name)) name = "设备名为空";
 		String model = Common.isNotEmpty(stock.getModel()) ? stock.getModel() : "设备型号为空";
 		return areaname + "<<<" + name + "<<<" + model;
+	}
+
+	/**
+	 * 导出库存报表（分）：合并前的原始分组与展示逻辑。
+	 * 分组键 = 区域<<设备名称(原始，保留退回/赠送后缀)<<型号<<单价；
+	 * 即同名但单价不同、或带不同后缀的记录各自成行，仅同键记录数量累加。
+	 */
+	public void createStockTJSplit(HSSFSheet sheet, List<String> title, HSSFCellStyle style, RequestBo bo) {
+		int j = 1;
+		Query query = new Query();
+		query = this.findByRequestBo(bo, query);
+		query.addCriteria(Criteria.where("isDelete").is(false));
+		query.with(new Sort(new Order(Direction.DESC, "createTime")));
+		Integer stocktype = bo.getStockType();
+		if (stocktype != null) {
+			if (stocktype == 1) {
+				query.addCriteria(Criteria.where("inventory").gt(0.0));
+			} else if (stocktype == 2) {
+				query.addCriteria(Criteria.where("inventory").is(0.0));
+			}
+		}
+		List<Stock> list = this.find(query, Stock.class);
+
+		Map<String, List<Stock>> stocks = list.stream()
+				.collect(Collectors.groupingBy(stock -> fetchGroupKeySplit(stock)));
+
+		for (String key : stocks.keySet()) {
+			if (Common.isNotEmpty(key)) {
+				List<Stock> group = stocks.get(key);
+				Double sums = group.stream().mapToDouble(Stock::getInventory).sum();
+				String[] ss = key.split("<<");
+				String area = ss[0];
+				String name = ss[1];
+				String model = Common.isNotEmpty(ss[2]) ? ss[2] : "";
+				String price = ss.length > 3 ? ss[3] : "";
+				String unit = Common.isNotEmpty(group.get(0).getUnit())
+						? group.get(0).getUnit().getName()
+						: "单位空";
+
+				HSSFRow row = sheet.createRow(j + 1);
+				HSSFCell cell = row.createCell(0);
+				cell.setCellStyle(style);
+				cell.setCellValue(area);
+				cell = row.createCell(1);
+				cell.setCellStyle(style);
+				cell.setCellValue(name);
+				cell = row.createCell(2);
+				cell.setCellStyle(style);
+				cell.setCellValue(model);
+				cell = row.createCell(3);
+				cell.setCellStyle(style);
+				cell.setCellValue(unit);
+				cell = row.createCell(4);
+				cell.setCellStyle(style);
+				cell.setCellValue(sums);
+				cell = row.createCell(5);
+				cell.setCellStyle(style);
+				cell.setCellValue(price);
+				j++;
+			}
+		}
+	}
+
+	/**
+	 * 合并前的原始分组键：区域<<设备名称(原始)<<型号<<单价
+	 */
+	private String fetchGroupKeySplit(Stock stock) {
+		String areaname = (stock.getArea() != null && Common.isNotEmpty(stock.getArea().getName()))
+				? stock.getArea().getName() : "区域空";
+		String name = Common.isNotEmpty(stock.getName()) ? stock.getName() : "设备名为空";
+		String model = Common.isNotEmpty(stock.getModel()) ? stock.getModel() : "设备型号为空";
+		String price = Common.isNotEmpty(stock.getPrice()) ? stock.getPrice() : "单价没填写";
+		return areaname + "<<" + name + "<<" + model + "<<" + price;
 	}
 
 	/**
