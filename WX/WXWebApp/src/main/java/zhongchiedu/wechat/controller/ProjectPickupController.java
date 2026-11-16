@@ -211,7 +211,8 @@ public class ProjectPickupController {
 	
 	
 	@PostMapping("/projectPickup")
-	@RequiresPermissions(value = "stockStatistics:in")
+	// 扫码取货入口靠微信 OAuth code 识别身份，扫码用户没有 Shiro 会话；
+	// 不能加 @RequiresPermissions，否则抛授权异常被全局异常处理跳到 school/error 错误页。
 	@SystemControllerLog(description = "库存取货")
 	public String addprojectPickup(Model model,HttpServletRequest request, @ModelAttribute("projectPickup") ProjectPickup projectPickup) {
 		try {
@@ -230,7 +231,8 @@ public class ProjectPickupController {
 	}
 
 	@PostMapping("/stockStatisticsPickup")
-	@RequiresPermissions(value = "stockStatistics:in")
+	// 扫码签字入口靠微信 OAuth code 识别身份，扫码用户没有 Shiro 会话；
+	// 不能加 @RequiresPermissions，否则抛授权异常被全局异常处理跳到 school/error 错误页。
 	@SystemControllerLog(description = "签字")
 	public String stockStatisticsPickup(Model model,HttpServletRequest request, @ModelAttribute("stockStatistics") StockStatistics stockStatistics) {
 		try {

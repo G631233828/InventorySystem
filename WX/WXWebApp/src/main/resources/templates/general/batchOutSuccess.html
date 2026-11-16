@@ -15,6 +15,23 @@
 <th:block th:replace="public/public_css::pub_css"></th:block>
 <th:block th:replace="public/public_js::pub_js"></th:block>
 
+<style>
+	/* 本页覆盖全局 wx-theme.css 的微信绿，恢复为扫码签字页一致的中性风格；
+	   只作用于本反馈单页，不影响其他使用微信绿主题的页面。 */
+	.page-hd {
+		background: transparent !important;
+		box-shadow: none !important;
+		border-radius: 0 !important;
+		margin-bottom: 0 !important;
+	}
+	.page-hd-title { color: #1A1A1A !important; }
+	.page-hd-desc { color: #888 !important; }
+	table th {
+		background: #798299 !important;
+		color: #edeef1 !important;
+	}
+</style>
+
 <script>
 	
 </script>
