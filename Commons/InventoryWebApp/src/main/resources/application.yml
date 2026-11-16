@@ -34,10 +34,10 @@
 wx:
   mp:
     configs:
-      - appId: ${WX_MP_APP_ID}
-        secret: ${WX_MP_SECRET}
-        token: ${WX_MP_TOKEN}
-        aesKey: ${WX_MP_AES_KEY}
+      - appId: ${WX_MP_APP_ID:}
+        secret: ${WX_MP_SECRET:}
+        token: ${WX_MP_TOKEN:}
+        aesKey: ${WX_MP_AES_KEY:}
 #        tmpDirFile: D://AAA
         tmpDirFile: /zc/
 #    server-url: http://zhongchiedu.com

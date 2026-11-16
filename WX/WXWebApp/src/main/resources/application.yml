@@ -1,10 +1,10 @@
 wx:
   mp:
     configs:
-      - appId: ${WX_MP_APPID}
-        secret: ${WX_MP_SECRET}
-        token: ${WX_MP_TOKEN}
-        aesKey: "${WX_MP_AESKEY}"
+      - appId: ${WX_MP_APPID:}
+        secret: ${WX_MP_SECRET:}
+        token: ${WX_MP_TOKEN:}
+        aesKey: "${WX_MP_AESKEY:}"
         tmpDirFile: /zc/
         
    
@@ -58,7 +58,7 @@ templateId7: vEq7MuWEONNo7vBwI-6fibuEFUMwuPHPUAzQmmbEE64
 # 默认值便于本地直接调试；正式环境建议用环境变量 BAIDU_ASR_APP_ID / BAIDU_ASR_API_KEY / BAIDU_ASR_SECRET_KEY 注入
 baidu:
   asr:
-    app-id: ${BAIDU_ASR_APP_ID}
-    api-key: ${BAIDU_ASR_API_KEY}
-    secret-key: ${BAIDU_ASR_SECRET_KEY}
+    app-id: ${BAIDU_ASR_APP_ID:}
+    api-key: ${BAIDU_ASR_API_KEY:}
+    secret-key: ${BAIDU_ASR_SECRET_KEY:}
 
