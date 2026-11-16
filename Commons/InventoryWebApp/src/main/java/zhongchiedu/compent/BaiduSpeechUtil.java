@@ -20,13 +20,13 @@ public class BaiduSpeechUtil {
 
 	private static final Logger log = LoggerFactory.getLogger(BaiduSpeechUtil.class);
 
-	@Value("${baidu.asr.app-id:124658205}")
+	@Value("${baidu.asr.app-id}")
 	private String appId;
 
-	@Value("${baidu.asr.api-key:6ogjcsf9jWdFdsYWhMDkqDSW}")
+	@Value("${baidu.asr.api-key}")
 	private String apiKey;
 
-	@Value("${baidu.asr.secret-key:UiUosli7rgJEGux2kHHAmsRMELga20it}")
+	@Value("${baidu.asr.secret-key}")
 	private String secretKey;
 
 	private volatile AipSpeech client;

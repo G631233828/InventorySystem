@@ -34,10 +34,10 @@
 wx:
   mp:
     configs:
-      - appId: wx40d294a89bcd9fcb
-        secret: e48b8b33730cb8bf7ed2aa26e671549b
-        token: zhongchi
-        aesKey: HbQ8Z0VJjGXgc5AmyuBMpqmDDj2YJJgNEPVFrDbjoZ2
+      - appId: ${WX_MP_APP_ID}
+        secret: ${WX_MP_SECRET}
+        token: ${WX_MP_TOKEN}
+        aesKey: ${WX_MP_AES_KEY}
 #        tmpDirFile: D://AAA
         tmpDirFile: /zc/
 #    server-url: http://zhongchiedu.com
