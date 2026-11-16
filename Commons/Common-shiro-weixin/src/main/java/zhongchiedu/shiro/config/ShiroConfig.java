@@ -167,8 +167,9 @@ public class ShiroConfig {
 		filterChainDefinitionMap.put("/wechat/tologin", "anon");
 		filterChainDefinitionMap.put("/ddlogin", "anon");
 		filterChainDefinitionMap.put("/wechat/portal/**", "anon");
-		// 报修模块：原为 anon（任意匿名可写），改为 user（需登录）；写接口另补 @RequiresPermissions（见报修模块优化）
-		filterChainDefinitionMap.put("/wechatrp/**", "user");
+		// 报修模块同样靠微信 OAuth / 绑定识别身份（toBinding、wxBinding、bindingSuccess 为回调链），
+		// 扫码/微信内直接访问的用户没有 Shiro 会话，设为 user 会被拦到登录页。恢复为 anon。
+		filterChainDefinitionMap.put("/wechatrp/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/repairlist/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/geocode/**", "anon");
 //		filterChainDefinitionMap.put("/wechatrp/wxRepair/**", "anon");
@@ -180,17 +181,18 @@ public class ShiroConfig {
 //		filterChainDefinitionMap.put("/wechatrp/operator_repairlist/**", "anon");
 
 		filterChainDefinitionMap.put("/upload/**", "anon");//图片显示
-		// 以下写接口原为 anon。写方法本身带 @RequiresPermissions 的改为 user 做纵深防御（匿名将被重定向到微信 OAuth 登录）；
-		// 无 @RequiresPermissions 的 projectPickup / stockStatisticsPickup 为关键修复点，方法上已补 @RequiresPermissions
-		filterChainDefinitionMap.put("/wechat/preStock/**", "user");
-		filterChainDefinitionMap.put("/wechat/cargoFromStorage/**", "user");
-		filterChainDefinitionMap.put("/wechat/batchOut/**", "user");
-		filterChainDefinitionMap.put("/wechat/projectPickup", "user");
-		filterChainDefinitionMap.put("/wechat/stockStatisticsPickup", "user");
+		// 扫码取货/出库入口（batchOut、cargoFromStorage）及其后续写接口，靠微信 OAuth code 识别身份，
+		// 扫码用户没有 Shiro 会话；若设为 user 会被拦到登录页导致扫码流程中断。恢复为 anon。
+		// 微信端内部页面仍由 /wechat/index 的 user + 各方法 @RequiresPermissions 保护。
+		filterChainDefinitionMap.put("/wechat/preStock/**", "anon");
+		filterChainDefinitionMap.put("/wechat/cargoFromStorage/**", "anon");
+		filterChainDefinitionMap.put("/wechat/batchOut/**", "anon");
+		filterChainDefinitionMap.put("/wechat/projectPickup", "anon");
+		filterChainDefinitionMap.put("/wechat/stockStatisticsPickup", "anon");
 		filterChainDefinitionMap.put("/wechat/index", "user,addPrincipal");
 		filterChainDefinitionMap.put("/wechat/weChatAuth", "anon");
-		filterChainDefinitionMap.put("/wechat/preStockToStock/**", "user");
-		filterChainDefinitionMap.put("/wechat/pickUpApplicationToStock/**", "user");
+		filterChainDefinitionMap.put("/wechat/preStockToStock/**", "anon");
+		filterChainDefinitionMap.put("/wechat/pickUpApplicationToStock/**", "anon");
 		filterChainDefinitionMap.put("/wechat/login", "anon");
 		// 配置退出 过滤器,其中的具体的退出代码Shiro已经替我们实现了
 		// filterChainDefinitionMap.put("/loginout", "loginout");
