@@ -1834,9 +1834,10 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 //		map.put("outboundOrder", st.getOutboundOrder());
 
 		if (i.equals("sign")) {
-			// 已经签名2个不用判断
-			map.put("sign", st.getMysign().getSign());
-			map.put("othersign", st.getOthersign().getSign());
+			// 已签名时查看：负责人==领料人场景只有 mysign、没有 othersign，
+			// 必须判空，否则 st.getOthersign().getSign() 抛 NPE 导致扫码重进报 500。
+			map.put("sign", st.getMysign() != null ? st.getMysign().getSign() : "");
+			map.put("othersign", st.getOthersign() != null ? st.getOthersign().getSign() : "");
 			map.put("time", st.getPickupTime());
 		} else {
 			try {
@@ -1865,7 +1866,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			} else {
 				// 负责人==领料人：本人签一次即可，不再写复核签名（禁止自己复核自己）
 				if (isSamePerson(st)) {
-					map.put("sign", st.getMysign().getSign());
+					map.put("sign", st.getMysign() != null ? st.getMysign().getSign() : stockStatistics.getSign());
 					findStockStatisticsToCreateQrcode.forEach(s -> {
 						s.setPickupTime(stockStatistics.getPickupTime());
 						s.setOpenId(stockStatistics.getOpenId());
@@ -1874,7 +1875,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 					return map;
 				}
 				// sign不为空，othersign为空的情况下，将form表单中的sign传入othersign，且保存pthersign
-				map.put("sign", st.getMysign().getSign());
+				map.put("sign", st.getMysign() != null ? st.getMysign().getSign() : stockStatistics.getSign());
 				map.put("othersign", stockStatistics.getSign());
 				// 保存签名
 				Sign sign = new Sign();

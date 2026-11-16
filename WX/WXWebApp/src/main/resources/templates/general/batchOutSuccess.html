@@ -106,14 +106,14 @@
 					</tbody>
 				</table>
 
-				<div class="weui-form-preview__item">
+				<div class="weui-form-preview__item" th:if="${map != null and map.sign != null and map.sign != ''}">
 					<label class="weui-form-preview__label">领料人签名</label> <img
-						th:src="${map?.sign}" class="img-max">
+						th:src="${map.sign}" class="img-max">
 				</div>
 				
-				<div class="weui-form-preview__item" th:if="${map?.othersign!= ''}">
+				<div class="weui-form-preview__item" th:if="${map != null and map.othersign != null and map.othersign != ''}">
 					<label class="weui-form-preview__label">复核签名</label> <img
-						th:src="${map?.othersign}" class="img-max">
+						th:src="${map.othersign}" class="img-max">
 				</div>
 			</div>
 
