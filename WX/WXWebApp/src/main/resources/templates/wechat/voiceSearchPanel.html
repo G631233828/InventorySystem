@@ -63,10 +63,26 @@
 <script>
 /*<![CDATA[*/
 (function(){
-	var RECOGNIZE = path + 'wechat/voiceSearch/recognize';
-	var SEARCH = path + 'wechat/voiceSearch/search';
-	var WXCONFIG = path + 'wechat/getWxConfig';
-	var DETAIL = path + 'wechat/voiceSearch/detail/';
+	// 本片段在页面顶部渲染，此时页面底部的 public_script 尚未定义全局 path。
+	// 若直接引用 path 会抛 ReferenceError 导致整段脚本崩溃、所有按钮事件失效（表现为“点击没反应”）。
+	// 这里直接从当前 URL 推断 contextPath（如 /WXWebApp/wechat/index -> /WXWebApp/），不再依赖全局 path。
+	var BASE = (function(){
+		try {
+			var seg = location.pathname.split('/');
+			var idx = seg.indexOf('wechat');
+			if (idx > 0) {
+				var prefix = seg.slice(1, idx).join('/');
+				return prefix ? '/' + prefix + '/' : '/';
+			}
+		} catch (e) {}
+		// 兜底：优先用已定义的全局 path，否则根路径
+		if (typeof path !== 'undefined' && path) return path;
+		return '/';
+	})();
+	var RECOGNIZE = BASE + 'wechat/voiceSearch/recognize';
+	var SEARCH = BASE + 'wechat/voiceSearch/search';
+	var WXCONFIG = BASE + 'wechat/getWxConfig';
+	var DETAIL = BASE + 'wechat/voiceSearch/detail/';
 
 	var recBtn = document.getElementById('vpRecBtn');
 	var statusEl = document.getElementById('vpStatus');
