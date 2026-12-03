@@ -818,28 +818,28 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	    dataMap.put("inlist", inlist);
 	    dataMap.put("outlist", outlist);
 
-	    String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
-	    String fileName = "库存统计导出模板.xlsx";
-	    Workbook doc = null;
+	    return exportSafe(request, "库存统计导出模板.xlsx", dataMap, "inlist", "outlist");
+	}
 
+	/**
+	 * 统一的 easypoi 模板导出入口：easypoi 失败时降级为原生 POI 写入，
+	 * 保证任何导出方法都不会吞异常后返回 null 给 Controller。
+	 */
+	private Workbook exportSafe(HttpServletRequest request, String fileName,
+	                            Map<String, Object> dataMap, String... listKeys) {
+	    String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
 	    try {
 	        TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
-	        doc = ExcelExportUtil.exportExcel(params, dataMap);
+	        return ExcelExportUtil.exportExcel(params, dataMap);
 	    } catch (Throwable e) {
-	        // easypoi 模板导出在部分环境下会因 $fe: 循环的 shiftRows 行号越界抛
-	        // IllegalArgumentException: firstMovedIndex, lastMovedIndex out of order。
-	        // 不能再吞异常返回 null（会导致 Controller 写 null 报表 NPE），
-	        // 改为降级到不依赖 shiftRows 的 POI 手动导出，保证报表一定能生成。
-	        log.error("easypoi模板导出失败，降级为POI手动导出", e);
+	        log.error("easypoi模板导出失败，降级为POI手动导出: " + fileName, e);
 	        try {
-	            doc = buildFallbackWorkbook(ctxPath + fileName, inlist, outlist);
+	            return buildFallbackWorkbook(ctxPath + fileName, dataMap, listKeys);
 	        } catch (Throwable e2) {
-	            log.error("POI降级导出也失败", e2);
+	            log.error("POI降级导出也失败: " + fileName, e2);
 	            throw new RuntimeException("库存统计导出失败：" + e.getMessage(), e);
 	        }
 	    }
-
-	    return doc;
 	}
 
 	/**
@@ -848,14 +848,19 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	 * 模板每个 sheet 结构：第 1 行标题、第 2 行表头、第 3 行 {{$fe:xxx t.t1 ...}} 循环标记。
 	 */
 	private Workbook buildFallbackWorkbook(String templatePath,
-	                                        List<Map<String, Object>> inlist,
-	                                        List<Map<String, Object>> outlist) throws Exception {
+	                                        Map<String, Object> dataMap,
+	                                        String... listKeys) throws Exception {
 	    org.apache.poi.ss.usermodel.Workbook tpl =
 	            org.apache.poi.ss.usermodel.WorkbookFactory.create(new java.io.FileInputStream(templatePath));
 	    org.apache.poi.ss.usermodel.Workbook out = new XSSFWorkbook();
 
-	    writeFallbackSheet(tpl, out, 0, inlist);
-	    writeFallbackSheet(tpl, out, 1, outlist);
+	    int sheetCount = Math.min(tpl.getNumberOfSheets(), listKeys.length);
+	    for (int i = 0; i < sheetCount; i++) {
+	        Object value = dataMap.get(listKeys[i]);
+	        @SuppressWarnings("unchecked")
+	        List<Map<String, Object>> data = value instanceof List ? (List<Map<String, Object>>) value : null;
+	        writeFallbackSheet(tpl, out, i, data);
+	    }
 	    return out;
 	}
 
@@ -1381,20 +1386,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		dataMap.put("inlist", inlist);
 		dataMap.put("outlist", outlist);
 
-		String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
-		String fileName = "金蝶库存统计导出模板.xlsx";
-		TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
-		Workbook doc = null;
-
-		try {
-			doc = ExcelExportUtil.exportExcel(params, dataMap);
-//							WordUtil.exportWord(ctxPath+fileName, dataMap);
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
-		return doc;
+		return exportSafe(request, "金蝶库存统计导出模板.xlsx", dataMap, "inlist", "outlist");
 
 	}
 
@@ -2312,18 +2304,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	    dataMap.put("inlist", outlist);
 	    dataMap.put("title", requestBo.getStart() + "~" + requestBo.getEnd() + "库存统计");
 
-	    String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
-	    String fileName = "新库存统计导出模板.xlsx";
-	    TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
-	    Workbook doc = null;
-
-	    try {
-	        doc = ExcelExportUtil.exportExcel(params, dataMap);
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	    }
-
-	    return doc;
+	    return exportSafe(request, "新库存统计导出模板.xlsx", dataMap, "inlist");
 	}
 //	public Workbook newExport2(HttpServletRequest request, RequestBo requestBo) {
 //	    Query query = new Query();
@@ -3423,20 +3404,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		dataMap.put("inlist", outlist);
 		dataMap.put("title", start + "~" + end + "库存统计");
 
-		String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
-		String fileName = "新库存统计导出模板.xlsx";
-		TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
-		Workbook doc = null;
-
-		try {
-			doc = ExcelExportUtil.exportExcel(params, dataMap);
-//							WordUtil.exportWord(ctxPath+fileName, dataMap);
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
-		return doc;
+		return exportSafe(request, "新库存统计导出模板.xlsx", dataMap, "inlist");
 
 	}
 
@@ -3634,20 +3602,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		dataMap.put("inlist", inlist);
 		dataMap.put("title", start + "~" + end + "项目统计");
 
-		String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
-		String fileName = "项目统计导出模板.xlsx";
-		TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
-		Workbook doc = null;
-
-		try {
-			doc = ExcelExportUtil.exportExcel(params, dataMap);
-//									WordUtil.exportWord(ctxPath+fileName, dataMap);
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
-		return doc;
+		return exportSafe(request, "项目统计导出模板.xlsx", dataMap, "inlist");
 
 	}
 
