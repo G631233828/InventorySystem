@@ -34,10 +34,27 @@ public class GlobalExceptionResolver {
         log.error("【全局异常捕获-未知异常】", e);
         
         // 开发环境返回具体异常信息，生产环境返回通用提示（核心修改）
-        String errorMsg = "prod".equals(activeProfile) 
-                ? HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase()  // 生产：通用提示
-                : e.getMessage() != null ? e.getMessage() : e.toString(); // 开发：具体异常信息
-        
+        String errorMsg;
+        if ("prod".equals(activeProfile)) {
+            errorMsg = HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase();  // 生产：通用提示
+        } else if (e.getMessage() != null) {
+            errorMsg = e.getMessage();
+        } else {
+            // NullPointerException 等 getMessage() 为 null 的异常：附上首个业务堆栈帧，
+            // 便于直接在界面定位是哪一行代码出错，无需翻服务器日志
+            errorMsg = e.toString();
+            StackTraceElement[] st = e.getStackTrace();
+            if (st != null) {
+                for (StackTraceElement frame : st) {
+                    if (frame.getClassName() != null && frame.getClassName().startsWith("zhongchiedu")) {
+                        errorMsg += " @ " + frame.getClassName() + "." + frame.getMethodName()
+                                + "(" + frame.getFileName() + ":" + frame.getLineNumber() + ")";
+                        break;
+                    }
+                }
+            }
+        }
+
         return ServiceResult.getFailureResult(
                 String.valueOf(HttpStatus.INTERNAL_SERVER_ERROR.value()), 
                 errorMsg
