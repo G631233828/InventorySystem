@@ -110,18 +110,28 @@ public class SystemLogAspect {
         User user = (User) session.getAttribute(Contents.USER_SESSION);    
         //获取请求ip    
         String ip = request.getRemoteAddr();    
-        //获取用户请求方法的参数并序列化为JSON格式字符串    
-        String params = "";    
-         if (joinPoint.getArgs() !=  null && joinPoint.getArgs().length > 0) {    
-             for ( int i = 0; i < joinPoint.getArgs().length; i++) {    
-                try {
-                    params += gson.toJson(joinPoint.getArgs()[i]) + ";";
-                } catch (Exception ex) {
-                    // 参数含 Servlet API 等不可序列化对象，跳过，避免掩盖真实异常
-                    params += "[unserializable:" + joinPoint.getArgs()[i].getClass().getName() + "];";
+        //获取用户请求方法的参数并序列化为JSON格式字符串
+        String params = "";
+        Object[] args = joinPoint.getArgs();
+         if (args !=  null && args.length > 0) {
+             for ( int i = 0; i < args.length; i++) {
+                Object arg = args[i];
+                if (arg == null) { params += "null;"; continue; }
+                // Servlet/MVC 内置对象内部相互引用（request<->response<->session），
+                // Gson 序列化会无限递归导致 StackOverflowError，跳过其内容只记录类型名
+                if (isUnserializableArg(arg)) {
+                    params += "[" + arg.getClass().getName() + "];";
+                    continue;
                 }
-            }    
-        }    
+                try {
+                    params += gson.toJson(arg) + ";";
+                } catch (Throwable ex) {
+                    // StackOverflowError 属于 Error，必须用 Throwable 兜底，
+                    // 否则参数序列化异常会掩盖真正的业务异常
+                    params += "[unserializable:" + arg.getClass().getName() + "];";
+                }
+            }
+        }
          try {    
               /*========控制台输出=========*/    
 //            System.out.println("=====异常通知开始=====");    
@@ -165,8 +175,29 @@ public class SystemLogAspect {
      * @return 方法描述  
      * @throws Exception  
      */    
-     public  static String getServiceMthodDescription(JoinPoint joinPoint)    
-             throws Exception {    
+    /**
+     * 判断参数是否为不可安全 Gson 序列化的对象。
+     * Servlet API / Spring MVC 内置对象内部存在双向引用（request↔response↔session↔context），
+     * Gson 递归序列化会触发 StackOverflowError。
+     */
+    private static boolean isUnserializableArg(Object arg) {
+        if (arg == null) return true;
+        if (arg instanceof javax.servlet.ServletRequest
+                || arg instanceof javax.servlet.ServletResponse
+                || arg instanceof HttpSession) {
+            return true;
+        }
+        String cn = arg.getClass().getName();
+        if (cn.startsWith("org.springframework.ui.Model")
+                || cn.startsWith("org.springframework.validation")
+                || cn.startsWith("org.springframework.web.servlet.mvc.support")) {
+            return true;
+        }
+        return false;
+    }
+
+     public  static String getServiceMthodDescription(JoinPoint joinPoint)
+             throws Exception {
         String targetName = joinPoint.getTarget().getClass().getName();    
         String methodName = joinPoint.getSignature().getName();    
         Object[] arguments = joinPoint.getArgs();    
