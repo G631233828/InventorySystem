@@ -81,7 +81,10 @@
 											<i class="fontawesome-upload"> </i>批量导入
 										</button>
 									</shiro:hasPermission>
-						
+
+									<button class="btn btn-info btn-sm" onclick="return openDingTalkSync('customer')">
+										<i class="fa fa-cloud-download"> </i>从钉钉拉取
+									</button>
 
 								</div>
 
@@ -261,6 +264,7 @@
 	<div th:replace="public/public::footer"></div>
 	<!-- Sweet alert -->
 	<script th:src="@{/plugs/sweetalert/sweetalert.min.js}"></script>
+	<script th:src="@{/js/admin/dingtalkSync.js}"></script>
 	<div th:replace="public/public_js::validator"></div>
 
 </body>

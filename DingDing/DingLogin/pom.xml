@@ -39,7 +39,14 @@
             <artifactId>top-api-sdk-dev</artifactId>
             <version>dingtalk-SNAPSHOT</version>
         </dependency>
-        
+
+        <!-- 钉钉数据表单同步：新版网关返回 JSON，用 fastjson 解析 -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>fastjson</artifactId>
+            <version>1.2.78</version>
+        </dependency>
+
   	</dependencies>
     <dependencyManagement>
         <dependencies>
