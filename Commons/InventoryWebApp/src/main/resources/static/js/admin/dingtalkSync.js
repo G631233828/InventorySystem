@@ -126,7 +126,7 @@
             if (!window.confirm('确认导入选中的 ' + arr.length + ' 条数据？')) return;
             loading(true);
             $.ajax({
-                url: BASE + 'dingTalkSync/apply',
+                url: BASE + 'dingTalkSync/apply?module=' + encodeURIComponent(currentModule),
                 type: 'POST',
                 contentType: 'application/json;charset=UTF-8',
                 data: JSON.stringify(arr),
