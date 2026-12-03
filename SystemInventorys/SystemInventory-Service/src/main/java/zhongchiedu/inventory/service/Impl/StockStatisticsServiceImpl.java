@@ -820,17 +820,109 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	    String ctxPath = request.getServletContext().getRealPath("/WEB-INF/Templates/");
 	    String fileName = "库存统计导出模板.xlsx";
-	    TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
 	    Workbook doc = null;
 
 	    try {
+	        TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
 	        doc = ExcelExportUtil.exportExcel(params, dataMap);
-	    } catch (Exception e) {
-	        e.printStackTrace();
+	    } catch (Throwable e) {
+	        // easypoi 模板导出在部分环境下会因 $fe: 循环的 shiftRows 行号越界抛
+	        // IllegalArgumentException: firstMovedIndex, lastMovedIndex out of order。
+	        // 不能再吞异常返回 null（会导致 Controller 写 null 报表 NPE），
+	        // 改为降级到不依赖 shiftRows 的 POI 手动导出，保证报表一定能生成。
+	        log.error("easypoi模板导出失败，降级为POI手动导出", e);
+	        try {
+	            doc = buildFallbackWorkbook(ctxPath + fileName, inlist, outlist);
+	        } catch (Throwable e2) {
+	            log.error("POI降级导出也失败", e2);
+	            throw new RuntimeException("库存统计导出失败：" + e.getMessage(), e);
+	        }
 	    }
 
 	    return doc;
 	}
+
+	/**
+	 * easypoi 模板导出失败时的降级方案：直接读取模板的表头，用原生 POI 逐行写入数据，
+	 * 不调用 easypoi 的 shiftRows，规避 firstMovedIndex/lastMovedIndex 行号越界问题。
+	 * 模板每个 sheet 结构：第 1 行标题、第 2 行表头、第 3 行 {{$fe:xxx t.t1 ...}} 循环标记。
+	 */
+	private Workbook buildFallbackWorkbook(String templatePath,
+	                                        List<Map<String, Object>> inlist,
+	                                        List<Map<String, Object>> outlist) throws Exception {
+	    org.apache.poi.ss.usermodel.Workbook tpl =
+	            org.apache.poi.ss.usermodel.WorkbookFactory.create(new java.io.FileInputStream(templatePath));
+	    org.apache.poi.ss.usermodel.Workbook out = new XSSFWorkbook();
+
+	    writeFallbackSheet(tpl, out, 0, inlist);
+	    writeFallbackSheet(tpl, out, 1, outlist);
+	    return out;
+	}
+
+	/** 按模板表头把 list 数据写入新 workbook 的对应 sheet */
+	private void writeFallbackSheet(org.apache.poi.ss.usermodel.Workbook tpl,
+	                                 org.apache.poi.ss.usermodel.Workbook out,
+	                                 int sheetIndex,
+	                                 List<Map<String, Object>> data) {
+	    org.apache.poi.ss.usermodel.Sheet tplSheet = tpl.getSheetAt(sheetIndex);
+	    org.apache.poi.ss.usermodel.Sheet outSheet = out.createSheet(tplSheet.getSheetName());
+
+	    // 第 0 行标题、第 1 行表头：原样复制文本
+	    for (int r = 0; r <= 1 && r <= tplSheet.getLastRowNum(); r++) {
+	        org.apache.poi.ss.usermodel.Row src = tplSheet.getRow(r);
+	        if (src == null) continue;
+        org.apache.poi.ss.usermodel.Row dst = outSheet.createRow(r);
+	        for (int c = 0; c < src.getPhysicalNumberOfCells(); c++) {
+	            org.apache.poi.ss.usermodel.Cell sc = src.getCell(c);
+	            if (sc == null) continue;
+                String v;
+                try { v = sc.getStringCellValue(); } catch (Exception ex) { v = ""; }
+	            dst.createCell(c).setCellValue(v);
+	        }
+	    }
+
+	    // 第 2 行是 {{$fe:xxx t.t1 t.t2 ...}} 标记，解析出每列对应的 map key
+	    org.apache.poi.ss.usermodel.Row feRow = tplSheet.getRow(2);
+	    List<String> keys = new ArrayList<String>();
+	    if (feRow != null) {
+	        for (int c = 0; c < feRow.getPhysicalNumberOfCells(); c++) {
+	            org.apache.poi.ss.usermodel.Cell fc = feRow.getCell(c);
+	            String v = "";
+	            if (fc != null) {
+	                try { v = fc.getStringCellValue(); } catch (Exception ex) { v = ""; }
+	            }
+	            if (v == null) v = "";
+	            // 形如 "{{$fe:inlist t.t1" 或 "t.t13}}"，取 "t.xxx" 中的 key
+	            String key = "";
+	            int idx = v.indexOf("t.");
+	            if (idx >= 0) {
+	                key = v.substring(idx + 2).replace("}}", "").trim();
+	            }
+	            keys.add(key);
+	        }
+	    }
+
+	    // 从第 2 行开始写数据
+	    int rowIdx = 2;
+	    if (data != null) {
+	        for (Map<String, Object> rowMap : data) {
+	            org.apache.poi.ss.usermodel.Row dst = outSheet.createRow(rowIdx++);
+	            for (int c = 0; c < keys.size(); c++) {
+	                String key = keys.get(c);
+	                Object val = rowMap.get(key);
+	                org.apache.poi.ss.usermodel.Cell cell = dst.createCell(c);
+	                if (val == null) {
+	                    cell.setCellValue("");
+	                } else if (val instanceof Number) {
+	                    cell.setCellValue(((Number) val).doubleValue());
+	                } else {
+	                    cell.setCellValue(String.valueOf(val));
+	                }
+	            }
+	        }
+	    }
+	}
+
 	
 	
 	
