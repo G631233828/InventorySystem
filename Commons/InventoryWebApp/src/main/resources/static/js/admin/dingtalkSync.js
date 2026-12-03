@@ -1,6 +1,6 @@
 /**
  * 钉钉数据表单拉取（客户管理 / 项目名称 / 供应商 通用）
- * 调用 /dingTalkSync/forms、/dingTalkSync/preview、/dingTalkSync/apply
+ * 调用 /dingTalkSync/preview、/dingTalkSync/apply（表单名称由用户手动输入）
  */
 (function (window, $) {
     'use strict';
@@ -19,6 +19,13 @@
     })();
 
     var currentModule = '', moduleName = '', previewRows = [], modalReady = false;
+
+    // 仅用于界面提示，真正的模块校验始终在服务端进行
+    var MODULE_HINTS = {
+        customer: { name: '客户管理', keyword: '客户信息' },
+        pname: { name: '项目名称', keyword: '内部项目汇总表' },
+        supplier: { name: '供应商', keyword: '供应商信息' }
+    };
 
     function esc(v) {
         return String(v == null ? '' : v)
@@ -49,8 +56,8 @@
             + '      <div class="modal-body">'
             + '        <div id="dingStep1">'
             + '          <div class="form-group">'
-            + '            <label for="dingFormSelect">选择钉钉数据表单</label>'
-            + '            <select id="dingFormSelect" class="form-control"></select>'
+            + '            <label for="dingFormName">输入钉钉数据表单名称</label>'
+            + '            <input type="text" id="dingFormName" class="form-control" autocomplete="off" placeholder="请输入表单名称，例如：客户信息（也支持直接粘贴 formCode）">'
             + '            <p class="help-block" id="dingFormTip"></p>'
             + '          </div>'
             + '          <button type="button" class="btn btn-primary" id="dingPreviewBtn">开始拉取</button>'
@@ -71,25 +78,20 @@
         $('body').append(html);
         modalReady = true;
 
-        $('#dingFormSelect').on('change', function () {
-            var $opt = $(this).find('option:selected');
-            if ($opt.length && $opt.attr('data-allowed') === 'false') {
-                showMsg('警告：该表单不属于「' + moduleName + '」模块，拉取时会被服务端拒绝，请选择标记为本模块可用的表单。', true);
-            } else {
-                $('#dingSyncMsg').hide();
-            }
+        $('#dingFormName').on('input', function () {
+            $('#dingSyncMsg').hide();
         });
 
         $('#dingPreviewBtn').on('click', function () {
-            var formCode = $('#dingFormSelect').val();
-            if (!formCode) { showMsg('请先选择钉钉表单', true); return; }
+            var formName = $.trim($('#dingFormName').val());
+            if (!formName) { showMsg('请输入钉钉表单名称', true); return; }
             $('#dingStep2').hide();
             $('#dingSyncMsg').hide();
             loading(true);
             $.ajax({
                 url: BASE + 'dingTalkSync/preview',
                 type: 'POST',
-                data: { module: currentModule, formCode: formCode },
+                data: { module: currentModule, formName: formName },
                 dataType: 'json',
                 success: function (res) {
                     loading(false);
@@ -187,39 +189,17 @@
 
     window.openDingTalkSync = function (module) {
         currentModule = module;
+        var hint = MODULE_HINTS[module] || { name: module, keyword: '' };
+        moduleName = hint.name;
         buildModal();
         $('#dingSyncModal').modal({ backdrop: 'static', keyboard: false });
         $('#dingStep2').hide();
         $('#dingStep1').show();
         $('#dingSyncMsg').hide();
-        $('#dingFormSelect').html('<option value="">加载中…</option>');
-        $('#dingFormTip').text('');
-        $.ajax({
-            url: BASE + 'dingTalkSync/forms',
-            type: 'GET',
-            data: { module: module },
-            dataType: 'json',
-            success: function (res) {
-                if (!res.ok) { showMsg(res.msg, true); $('#dingFormSelect').html(''); return; }
-                moduleName = res.moduleName;
-                $('#dingSyncTitle').text('从钉钉拉取数据 - ' + moduleName);
-                var html = '<option value="">请选择数据表单</option>';
-                var arr = res.forms || [];
-                for (var i = 0; i < arr.length; i++) {
-                    var f = arr[i];
-                    var tag = f.allowed ? '【本模块可用】' : '【非本模块】';
-                    html += '<option value="' + esc(f.formCode) + '" data-allowed="' + (f.allowed ? 'true' : 'false') + '">'
-                        + tag + ' ' + esc(f.name) + '</option>';
-                }
-                $('#dingFormSelect').html(html);
-                $('#dingFormTip').text('当前模块：' + moduleName + '，只接受「' + res.keyword
-                    + '」相关表单；共加载 ' + arr.length + ' 个钉钉表单，可用表单已排在最前。');
-            },
-            error: function (xhr) {
-                showMsg('加载表单列表失败：' + (xhr.responseText || xhr.status), true);
-                $('#dingFormSelect').html('');
-            }
-        });
+        $('#dingFormName').val('');
+        $('#dingSyncTitle').text('从钉钉拉取数据 - ' + moduleName);
+        $('#dingFormTip').text('当前模块：' + moduleName + '，请输入包含「'
+            + hint.keyword + '」的钉钉表单名称；输入其他表单会被服务端拒绝，不会写错数据。');
     };
 
 })(window, jQuery);

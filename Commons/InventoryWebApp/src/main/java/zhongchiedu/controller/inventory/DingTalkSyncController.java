@@ -159,6 +159,37 @@ public class DingTalkSyncController {
         }
     }
 
+    /**
+     * 按用户手动输入的内容定位表单：
+     * 1) 优先精确匹配表单名称；2) 其次名称包含；3) 也支持直接粘贴 formCode。
+     * 只返回当前模块允许的表单，防止跨模块拉错数据。
+     */
+    private Map<String, Object> resolveForm(ModuleCfg cfg, String formCode, String input,
+                                            List<Map<String, Object>> forms) {
+        String code = s(formCode);
+        String q = s(input);
+        if (!code.isEmpty()) {
+            for (Map<String, Object> f : forms) {
+                if (code.equals(s(f.get("formCode")))) return f;
+            }
+            return null;
+        }
+        if (q.isEmpty()) return null;
+        for (Map<String, Object> f : forms) {
+            String n = s(f.get("name"));
+            if (q.equals(n) && allowed(cfg, s(f.get("formCode")), n)) return f;
+        }
+        for (Map<String, Object> f : forms) {
+            String n = s(f.get("name"));
+            if (!n.isEmpty() && n.contains(q) && allowed(cfg, s(f.get("formCode")), n)) return f;
+        }
+        for (Map<String, Object> f : forms) {
+            String c = s(f.get("formCode"));
+            if (q.equalsIgnoreCase(c) && allowed(cfg, c, s(f.get("name")))) return f;
+        }
+        return null;
+    }
+
     /** 读取本地已有数据，按编号 / 名称建索引 */
     private List<Map<String, Object>> loadLocal(String module) {
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
@@ -201,25 +232,35 @@ public class DingTalkSyncController {
     @PostMapping(value = "/dingTalkSync/preview", produces = "application/json;charset=UTF-8")
     @ResponseBody
     public Object preview(@RequestParam(value = "module", defaultValue = "") String module,
-                          @RequestParam(value = "formCode", defaultValue = "") String formCode) {
+                          @RequestParam(value = "formCode", defaultValue = "") String formCode,
+                          @RequestParam(value = "formName", defaultValue = "") String formName) {
         ModuleCfg cfg = MODULES.get(module);
         if (cfg == null) return err("未知模块：" + module);
-        if (formCode.trim().isEmpty()) return err("请先选择钉钉表单");
+        if (formCode.trim().isEmpty() && formName.trim().isEmpty()) return err("请输入钉钉表单名称");
         try {
-            // 双重校验：表单必须属于当前模块
+            // 双重校验：按用户输入定位表单，且表单必须属于当前模块
             List<Map<String, Object>> forms = formSyncService.listForms();
-            String formName = "";
-            boolean found = false;
-            for (Map<String, Object> f : forms) {
-                if (formCode.equals(s(f.get("formCode")))) {
-                    formName = s(f.get("name"));
-                    found = true;
-                    break;
+            Map<String, Object> hitForm = resolveForm(cfg, formCode, formName, forms);
+            if (hitForm == null) {
+                String other = "";
+                String q = formName.trim();
+                for (Map<String, Object> f : forms) {
+                    String n = s(f.get("name"));
+                    String c = s(f.get("formCode"));
+                    if ((!q.isEmpty() && n.contains(q)) || (!formCode.trim().isEmpty() && formCode.trim().equals(c))) {
+                        other = n;
+                        break;
+                    }
                 }
+                if (!other.isEmpty()) {
+                    return err("拒绝拉取：表单【" + other + "】不属于「" + cfg.name + "」模块，请切换模块或输入正确表单");
+                }
+                return err("钉钉中未找到匹配的数据表单：" + (q.isEmpty() ? formCode : q));
             }
-            if (!found) return err("钉钉表单不存在或无权访问：" + formCode);
+            formCode = s(hitForm.get("formCode"));
+            formName = s(hitForm.get("name"));
             if (!allowed(cfg, formCode, formName)) {
-                return err("拒绝拉取：表单【" + formName + "】不属于「" + cfg.name + "」模块，请切换模块或选择正确表单");
+                return err("拒绝拉取：表单【" + formName + "】不属于「" + cfg.name + "」模块，请切换模块或输入正确表单");
             }
 
             List<Map<String, String>> remote = formSyncService.fetchInstances(formCode);
