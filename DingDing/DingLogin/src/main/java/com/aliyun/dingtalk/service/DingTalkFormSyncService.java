@@ -148,9 +148,18 @@ public class DingTalkFormSyncService {
      * 每条记录以「中文 label -> value」的 Map 返回，附加 _title（标题）/ _instanceId。
      */
     public List<Map<String, String>> fetchInstances(String formCode) {
+        return fetchInstances(formCode, "");
+    }
+
+    /**
+     * 按 formCode 拉取实例，titleFilter 非空时只保留标题包含该关键字的实例。
+     * 例如输入「任玉芳的客户信息」→ formCode=客户信息，titleFilter=任玉芳。
+     */
+    public List<Map<String, String>> fetchInstances(String formCode, String titleFilter) {
         String t = token();
         List<Map<String, String>> out = new ArrayList<Map<String, String>>();
         String nextToken = null;
+        boolean filtered = titleFilter != null && !titleFilter.trim().isEmpty();
         try {
             String corp = URLEncoder.encode(appConfig.getCorpId(), "UTF-8");
             String code = URLEncoder.encode(formCode, "UTF-8");
@@ -168,6 +177,10 @@ public class DingTalkFormSyncService {
                 if (values != null) {
                     for (int i = 0; i < values.size(); i++) {
                         JSONObject v = values.getJSONObject(i);
+                        if (filtered) {
+                            String title = v.getString("title");
+                            if (title == null || !title.contains(titleFilter.trim())) continue;
+                        }
                         Map<String, String> row = new LinkedHashMap<String, String>();
                         JSONArray data = v.getJSONArray("formInstDataList");
                         if (data != null) {

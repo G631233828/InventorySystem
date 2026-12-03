@@ -183,11 +183,28 @@ public class DingTalkSyncController {
             String n = s(f.get("name"));
             if (!n.isEmpty() && n.contains(q) && allowed(cfg, s(f.get("formCode")), n)) return f;
         }
+        // 支持「某某的表单名」格式：输入以表单名结尾，如「任玉芳的客户信息」
+        for (Map<String, Object> f : forms) {
+            String n = s(f.get("name"));
+            if (!n.isEmpty() && q.endsWith(n) && allowed(cfg, s(f.get("formCode")), n)) return f;
+        }
         for (Map<String, Object> f : forms) {
             String c = s(f.get("formCode"));
             if (q.equalsIgnoreCase(c) && allowed(cfg, c, s(f.get("name")))) return f;
         }
         return null;
+    }
+
+    /**
+     * 从「任玉芳的客户信息」中提取人名前缀「任玉芳」，用于按实例标题过滤。
+     * 纯表单名（如「客户信息」）返回空，表示拉取全部。
+     */
+    private static String personFilter(String input, String formName) {
+        String q = s(input);
+        String n = s(formName);
+        if (q.isEmpty() || n.isEmpty() || q.equals(n) || !q.endsWith(n)) return "";
+        String prefix = q.substring(0, q.length() - n.length());
+        return prefix.replaceAll("[的\\s　]+$", "").replaceAll("^[\\s　]+", "");
     }
 
     /** 读取本地已有数据，按编号 / 名称建索引 */
@@ -237,6 +254,7 @@ public class DingTalkSyncController {
         ModuleCfg cfg = MODULES.get(module);
         if (cfg == null) return err("未知模块：" + module);
         if (formCode.trim().isEmpty() && formName.trim().isEmpty()) return err("请输入钉钉表单名称");
+        String rawInput = formName.trim();
         try {
             // 双重校验：按用户输入定位表单，且表单必须属于当前模块
             List<Map<String, Object>> forms = formSyncService.listForms();
@@ -247,7 +265,8 @@ public class DingTalkSyncController {
                 for (Map<String, Object> f : forms) {
                     String n = s(f.get("name"));
                     String c = s(f.get("formCode"));
-                    if ((!q.isEmpty() && n.contains(q)) || (!formCode.trim().isEmpty() && formCode.trim().equals(c))) {
+                    if ((!q.isEmpty() && (n.contains(q) || q.endsWith(n)))
+                            || (!formCode.trim().isEmpty() && formCode.trim().equals(c))) {
                         other = n;
                         break;
                     }
@@ -262,8 +281,9 @@ public class DingTalkSyncController {
             if (!allowed(cfg, formCode, formName)) {
                 return err("拒绝拉取：表单【" + formName + "】不属于「" + cfg.name + "」模块，请切换模块或输入正确表单");
             }
+            String person = personFilter(rawInput, formName);
 
-            List<Map<String, String>> remote = formSyncService.fetchInstances(formCode);
+            List<Map<String, String>> remote = formSyncService.fetchInstances(formCode, person);
             List<Map<String, Object>> local = loadLocal(module);
             Map<String, Map<String, Object>> byCode = new HashMap<String, Map<String, Object>>();
             Map<String, Map<String, Object>> byName = new HashMap<String, Map<String, Object>>();
@@ -336,6 +356,7 @@ public class DingTalkSyncController {
             res.put("module", module);
             res.put("moduleName", cfg.name);
             res.put("formName", formName);
+            res.put("person", person);
             res.put("same", same);
             res.put("total", rows.size());
             res.put("rows", rows);

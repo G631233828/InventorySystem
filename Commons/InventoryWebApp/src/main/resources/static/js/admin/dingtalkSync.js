@@ -147,7 +147,9 @@
 
     function renderPreview(res) {
         previewRows = res.rows || [];
-        $('#dingStats').html('钉钉表单：<b>' + esc(res.formName) + '</b>　完全一致已忽略：<b>' + res.same
+        $('#dingStats').html('钉钉表单：<b>' + esc(res.formName) + '</b>'
+            + (res.person ? '　<span class="text-primary">按提交人过滤：<b>' + esc(res.person) + '</b></span>' : '')
+            + '　完全一致已忽略：<b>' + res.same
             + '</b> 条　需确认：<b>' + res.total + '</b> 条（可修改表格内容后再勾选导入）');
 
         if (!previewRows.length) {
@@ -198,8 +200,8 @@
         $('#dingSyncMsg').hide();
         $('#dingFormName').val('');
         $('#dingSyncTitle').text('从钉钉拉取数据 - ' + moduleName);
-        $('#dingFormTip').text('当前模块：' + moduleName + '，请输入包含「'
-            + hint.keyword + '」的钉钉表单名称；输入其他表单会被服务端拒绝，不会写错数据。');
+        $('#dingFormTip').text('当前模块：' + moduleName + '，请输入「' + hint.keyword
+            + '」（拉全部）；也可输入「某某的' + hint.keyword + '」只拉该人提交的数据。其他表单会被服务端拒绝。');
     };
 
 })(window, jQuery);
