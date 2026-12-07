@@ -825,6 +825,12 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	    try {
 	        TemplateExportParams params = new TemplateExportParams(ctxPath + fileName, true);
 	        doc = ExcelExportUtil.exportExcel(params, dataMap);
+	        // easypoi 内部捕获 shiftRows 异常后只打 ERROR 日志并返回 null，外层 catch 捕获不到。
+	        // 必须显式判空降级，否则 null 传到 Controller 的 newExport.write(out) 就会 NPE。
+	        if (doc == null) {
+	            log.warn("easypoi模板导出返回null，降级为POI手动导出");
+	            doc = buildFallbackWorkbook(ctxPath + fileName, inlist, outlist);
+	        }
 	    } catch (Throwable e) {
 	        // easypoi 模板导出在部分环境下会因 $fe: 循环的 shiftRows 行号越界抛
 	        // IllegalArgumentException: firstMovedIndex, lastMovedIndex out of order。
@@ -2319,11 +2325,101 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	    try {
 	        doc = ExcelExportUtil.exportExcel(params, dataMap);
+	        // easypoi 内部捕获 shiftRows 异常后只打 ERROR 日志并返回 null，外层 catch 捕获不到。
+	        // 显式判空降级，避免 null 传到 Controller 的 write(out) 触发 NPE。
+	        if (doc == null) {
+	            log.warn("easypoi新模板导出返回null，降级为POI手动导出");
+	            doc = buildFallbackWorkbookForNew(ctxPath + fileName,
+	                    String.valueOf(dataMap.get("title")), outlist);
+	        }
 	    } catch (Exception e) {
-	        e.printStackTrace();
+	        log.error("easypoi新模板导出失败，降级为POI手动导出", e);
+	        try {
+	            doc = buildFallbackWorkbookForNew(ctxPath + fileName,
+	                    String.valueOf(dataMap.get("title")), outlist);
+	        } catch (Exception e2) {
+	            log.error("POI降级导出也失败", e2);
+	            throw new RuntimeException("新库存统计导出失败：" + e.getMessage(), e);
+	        }
 	    }
 
 	    return doc;
+	}
+
+	/**
+	 * 新库存统计模板（单 sheet）降级导出：直接读模板表头 + $fe: 列 key，用原生 POI 逐行写，
+	 * 不调用 easypoi 的 shiftRows，规避 firstMovedIndex/lastMovedIndex 行号越界问题。
+	 * 模板结构：第 1 行标题(含 {{title}})、第 2 行表头、第 3 行 {{$fe:inlist t.xxx ...}} 标记。
+	 */
+	private Workbook buildFallbackWorkbookForNew(String templatePath, String title,
+	                                              List<Map<String, Object>> data) throws Exception {
+	    org.apache.poi.ss.usermodel.Workbook tpl =
+	            org.apache.poi.ss.usermodel.WorkbookFactory.create(new java.io.FileInputStream(templatePath));
+	    org.apache.poi.ss.usermodel.Workbook out = new XSSFWorkbook();
+	    org.apache.poi.ss.usermodel.Sheet tplSheet = tpl.getSheetAt(0);
+	    org.apache.poi.ss.usermodel.Sheet outSheet = out.createSheet(tplSheet.getSheetName());
+	    if (title == null) title = "";
+
+	    // 第 0 行标题：把 {{title}} 占位符替换成实际标题
+	    org.apache.poi.ss.usermodel.Row titleRow = tplSheet.getRow(0);
+	    if (titleRow != null) {
+	        org.apache.poi.ss.usermodel.Row dst = outSheet.createRow(0);
+	        for (int c = 0; c < titleRow.getPhysicalNumberOfCells(); c++) {
+	            org.apache.poi.ss.usermodel.Cell sc = titleRow.getCell(c);
+	            String v = "";
+	            try { v = sc == null ? "" : sc.getStringCellValue(); } catch (Exception ex) { v = ""; }
+	            if (v != null && v.contains("{{title}}")) v = v.replace("{{title}}", title);
+	            dst.createCell(c).setCellValue(v == null ? "" : v);
+	        }
+	    }
+
+	    // 第 1 行表头：原样复制
+	    org.apache.poi.ss.usermodel.Row headRow = tplSheet.getRow(1);
+	    if (headRow != null) {
+	        org.apache.poi.ss.usermodel.Row dst = outSheet.createRow(1);
+	        for (int c = 0; c < headRow.getPhysicalNumberOfCells(); c++) {
+	            org.apache.poi.ss.usermodel.Cell sc = headRow.getCell(c);
+	            String v = "";
+	            try { v = sc == null ? "" : sc.getStringCellValue(); } catch (Exception ex) { v = ""; }
+	            dst.createCell(c).setCellValue(v == null ? "" : v);
+	        }
+	    }
+
+	    // 第 2 行 {{$fe:inlist t.xxx ...}} 标记，解析每列对应的 map key
+	    org.apache.poi.ss.usermodel.Row feRow = tplSheet.getRow(2);
+	    List<String> keys = new ArrayList<String>();
+	    if (feRow != null) {
+	        for (int c = 0; c < feRow.getPhysicalNumberOfCells(); c++) {
+	            org.apache.poi.ss.usermodel.Cell fc = feRow.getCell(c);
+	            String v = "";
+	            try { v = fc == null ? "" : fc.getStringCellValue(); } catch (Exception ex) { v = ""; }
+	            if (v == null) v = "";
+	            String key = "";
+	            int idx = v.indexOf("t.");
+	            if (idx >= 0) key = v.substring(idx + 2).replace("}}", "").trim();
+	            keys.add(key);
+	        }
+	    }
+
+	    // 从第 2 行开始写数据
+	    int rowIdx = 2;
+	    if (data != null) {
+	        for (Map<String, Object> rowMap : data) {
+	            org.apache.poi.ss.usermodel.Row dst = outSheet.createRow(rowIdx++);
+	            for (int c = 0; c < keys.size(); c++) {
+	                Object val = rowMap.get(keys.get(c));
+	                org.apache.poi.ss.usermodel.Cell cell = dst.createCell(c);
+	                if (val == null) {
+	                    cell.setCellValue("");
+	                } else if (val instanceof Number) {
+	                    cell.setCellValue(((Number) val).doubleValue());
+	                } else {
+	                    cell.setCellValue(String.valueOf(val));
+	                }
+	            }
+	        }
+	    }
+	    return out;
 	}
 //	public Workbook newExport2(HttpServletRequest request, RequestBo requestBo) {
 //	    Query query = new Query();
