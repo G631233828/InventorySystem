@@ -1,5 +1,7 @@
 package zhongchiedu.inventory.service.Impl;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -21,6 +23,7 @@ import java.util.Optional;
 import java.util.TimeZone;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import javax.imageio.ImageIO;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -1911,6 +1914,46 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		return Common.isNotEmpty(pic) && pic.equals(st.getAccepter());
 	}
 
+	/**
+	 * 校验签名图片是否包含有效笔迹：解码 base64 图像，检测是否存在非透明且非纯白像素。
+	 * 空白画布导出的 PNG 全透明（或全白），返回 false；解析失败也返回 false。
+	 */
+	public boolean isValidSignature(String base64Sign) {
+		if (Common.isEmpty(base64Sign) || !base64Sign.startsWith("data:image/")) {
+			return false;
+		}
+		try {
+			int comma = base64Sign.indexOf(",");
+			if (comma < 0) {
+				return false;
+			}
+			byte[] bytes = Base64.getDecoder().decode(base64Sign.substring(comma + 1));
+			BufferedImage img = ImageIO.read(new ByteArrayInputStream(bytes));
+			if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0) {
+				return false;
+			}
+			int w = img.getWidth();
+			int h = img.getHeight();
+			for (int y = 0; y < h; y++) {
+				for (int x = 0; x < w; x++) {
+					int argb = img.getRGB(x, y);
+					int alpha = (argb >>> 24) & 0xFF;
+					if (alpha > 0) {
+						int r = (argb >> 16) & 0xFF;
+						int g = (argb >> 8) & 0xFF;
+						int b = argb & 0xFF;
+						if (r < 240 || g < 240 || b < 240) {
+							return true; // 存在非白、非透明的真实笔迹
+						}
+					}
+				}
+			}
+			return false;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
 	@Override
 	public Map<Object, Object> stockStatisticsPickup(StockStatistics stockStatistics, String i) {
 		// 根据stockStatisticsid查询
@@ -1938,6 +1981,11 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			map.put("othersign", st.getOthersign() != null ? st.getOthersign().getSign() : "");
 			map.put("time", st.getPickupTime());
 		} else {
+			// 后端兜底校验：拒绝空白签名，避免"已签名"但导出单签名空白
+			if (!isValidSignature(stockStatistics.getSign())) {
+				map.put("signError", "请先手写签名后再提交");
+				return map;
+			}
 			try {
 				String dateYMDHM = Common.getDateYMDHM(new Date());
 				stockStatistics.setPickupTime(dateYMDHM);

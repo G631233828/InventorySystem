@@ -550,6 +550,24 @@ public class PreStockServiceImpl extends GeneralServiceImpl<PreStock> implements
 						continue;
 					}
 				}
+				// 单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品
+				boolean priceZero = Common.isEmpty(price);
+				if (!priceZero) {
+					try {
+						priceZero = Double.parseDouble(price.trim()) == 0.0;
+					} catch (NumberFormatException e) {
+						priceZero = false; // 非数字已由上方 isInteger 拦截
+					}
+				}
+				if (priceZero) {
+					boolean hasBracket = name != null
+							&& (name.contains("（") || name.contains("(") || name.contains("）") || name.contains(")"));
+					if (!hasBracket) {
+						error += "<span class='entypo-attention'></span>导入文件过程中，第<b>&nbsp&nbsp" + (i + 1)
+								+ "行</b>单价为零且设备名称未带括号（），请修改设备名称或单价后重新导入！&nbsp&nbsp</b></br>";
+						continue;
+					}
+				}
 				
 				
 				
@@ -593,12 +611,30 @@ public class PreStockServiceImpl extends GeneralServiceImpl<PreStock> implements
 
 			}
 		}
-		if (error == "") {
+		if (Common.isNotEmpty(error)) {
+			// 有任何一行校验失败：整批取消，一条都不落库，并给出明确提示（同时保留逐行错误明细）
+			error = "<span class='entypo-attention'></span>导入失败：本次导入已全部取消，未导入任何记录，请修正后重新导入！</br>" + error;
+		} else {
+			// 全部校验通过才一次性落库；若落库过程中任一条失败，补偿删除本批已插入记录，保证"全有或全无"
 			// 逆序
 			Collections.reverse(list);
-			list.forEach(p -> {
-				this.insert(p);
-			});
+			List<PreStock> inserted = new ArrayList<PreStock>();
+			try {
+				for (PreStock p : list) {
+					this.insert(p);
+					inserted.add(p);
+				}
+			} catch (Exception e) {
+				for (PreStock p : inserted) {
+					try {
+						this.remove(p);
+					} catch (Exception rollbackEx) {
+						log.error("回滚已插入预库存记录失败，id=" + p.getId(), rollbackEx);
+					}
+				}
+				log.error("批量导入预库存落库失败，已回滚本批" + inserted.size() + "条记录", e);
+				error = "<span class='entypo-attention'></span>导入失败：写入过程中发生异常，本次导入已全部取消，未导入任何记录，请稍后重试或联系管理员！</br>";
+			}
 		}
 		log.info(error);
 		return error;

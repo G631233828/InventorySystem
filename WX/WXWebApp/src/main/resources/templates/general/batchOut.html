@@ -28,12 +28,16 @@ var isSign = false;
 
 $(function(){
 	  $(document).on("click","#btn",function(){
-		  if(isSign){
+		  // 以画布是否存在真实笔迹为准，避免仅按下/抬起就生成空白签名
+		  var hasInk = hasSignatureInk();
+		  if(isSign && hasInk && $("#sign").val()){
    		   $("#btn").attr("disabled",true);
    		   $.toptip("提交成功",'success');
               $("#stockForm").submit();
    	   }else{
-   		   $.toptip("请先签名");
+   		   isSign = false;
+   		   $("#sign").val("");
+   		   $.toptip("请先签名后再提交");
    		   return false;
    		   
    	   }
@@ -186,6 +190,10 @@ table tr td font {
 
 		</div>
 
+		<div class="weui-toptips weui-toptips_warn" th:if="${errorMsg != null}"
+			style="display:block;position:relative;top:0;border-radius:0;font-size:14px;"
+			th:text="${errorMsg}"></div>
+
 
 		<form th:action="@{/wechat/stockStatisticsPickup}" id="stockForm"
 			method="post">
@@ -276,15 +284,28 @@ table tr td font {
     	$("#sign").val(image.src)
     	console.log(image);
     });
-    //获取canvas 坐标 x，y 分别代表相对window内的xy  
+    //获取canvas 坐标：统一使用视口坐标(clientX/clientY)，与 getBoundingClientRect 同基准，
+    //不再额外减 scroll（否则 PC 端页面滚动时坐标偏移，无法在画布上正常签名）
     function windowToCanvas(x,y){  
         //canvas提供的方法返回canvas 距 他外围包围盒子的距离left,top值  
         var bbox = canvas.getBoundingClientRect();  
-        //页面下拉滚动的距离
-    	var scroll = document.body.scrollTop + document.documentElement.scrollTop
         //返回的就是canvas 内的坐标值  
-        return {x : Math.round(x - bbox.left),y : Math.round(y-scroll - bbox.top)}  
+        return {x : Math.round(x - bbox.left),y : Math.round(y - bbox.top)}  
     }   
+    //检测画布上是否存在真实笔迹（任一像素 alpha>0）
+    function hasSignatureInk(){
+        try{
+            var data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            for (var i = 3; i < data.length; i += 4) {
+                if (data[i] > 0) {
+                    return true;
+                }
+            }
+        }catch(e){
+            return false;
+        }
+        return false;
+    }
     //封装 事件  
     function beginStroke(point){  
         isMouseDown = true;  
@@ -294,10 +315,16 @@ table tr td font {
         lastTimestamp = new Date().getTime();  
     }  
     function endStroke(){  
-    	isSign = true;
-        isMouseDown = false;  
-        var image = canvasToImage(canvas);
-    	$("#sign").val(image.src)
+        isMouseDown = false;
+        //只有画布存在真实笔迹才认定为已签名，避免按下/抬起或鼠标移出生成空白签名
+        if (hasSignatureInk()) {
+            isSign = true;
+            var image = canvasToImage(canvas);
+            $("#sign").val(image.src);
+        } else {
+            isSign = false;
+            $("#sign").val("");
+        }
     }  
     function moveStroke(point){  
     	
@@ -338,7 +365,8 @@ table tr td font {
     }  
     canvas.onmouseout = function(e){  
         e.preventDefault();  
-        endStroke();  
+        //仅当正在绘制时才结束笔画，且 endStroke 内有真实笔迹校验，不会误存空白
+        if(isMouseDown){ endStroke(); }
     }  
       
     canvas.onmousemove = function(e){  
@@ -347,11 +375,11 @@ table tr td font {
             moveStroke({x:e.clientX , y:e.clientY});      
         }  
     }  
-    //移动端  
+    //移动端：统一使用 clientX/clientY，与 windowToCanvas 视口坐标基准一致
     canvas.addEventListener("touchstart",function(e){  
         e.preventDefault();  
         touch = e.touches[0]; //限制一根手指触碰屏幕  
-        beginStroke({x:touch.pageX , y:touch.pageY});  
+        beginStroke({x:touch.clientX , y:touch.clientY});  
     });  
     canvas.addEventListener("touchend",function(e){
         e.preventDefault();  
@@ -361,7 +389,7 @@ table tr td font {
         e.preventDefault();  
         if( isMouseDown){  
             touch = e.touches[0];  
-            moveStroke({x: touch.pageX , y:touch.pageY});     
+            moveStroke({x: touch.clientX , y:touch.clientY});     
         }  
     });  
     //速度 = 路程 / 时间     用来计算书写速度来改变线条粗细  

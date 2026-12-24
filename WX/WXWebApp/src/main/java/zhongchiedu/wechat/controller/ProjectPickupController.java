@@ -237,6 +237,22 @@ public class ProjectPickupController {
 	public String stockStatisticsPickup(Model model,HttpServletRequest request, @ModelAttribute("stockStatistics") StockStatistics stockStatistics) {
 		try {
 			Map<Object, Object> map = this.stockStatisticsService.stockStatisticsPickup(stockStatistics,"notsign");
+			// 后端检测到空白签名：退回签字页提示重签，不标记已签名
+			if (map != null && map.containsKey("signError")) {
+				StockStatistics st = this.stockStatisticsService.findOneById(stockStatistics.getId(), StockStatistics.class);
+				model.addAttribute("stock", st);
+				String effPic = Common.isNotEmpty(st.getPersonInCharge()) ? st.getPersonInCharge()
+						: (st.getPname() != null ? st.getPname().getPm() : "");
+				model.addAttribute("samePerson", Common.isNotEmpty(effPic) && effPic.equals(st.getAccepter()));
+				if (Common.isNotEmpty(st.getMysign())) {
+					model.addAttribute("sign", st.getMysign());
+				}
+				List<StockStatistics> list = this.stockStatisticsService.findStockStatisticsToCreateQrcode(
+						st.getPname(), st.getNewCustomer(), st.getAccepter(), st.getDepotTime());
+				model.addAttribute("list", list);
+				model.addAttribute("errorMsg", map.get("signError"));
+				return "/general/batchOut";
+			}
 			ProjectPickup p = new ProjectPickup();
 			p.setOpenId(stockStatistics.getOpenId());
 			WXUserInfo wXUserInfo = this.wXUserInfoService.updateWXuserInfo(p);

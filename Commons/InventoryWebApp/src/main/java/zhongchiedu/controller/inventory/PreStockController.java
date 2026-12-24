@@ -236,9 +236,21 @@ public class PreStockController {
 	@PostMapping("/preStock")
 	@RequiresPermissions(value = "preStock:add")
 	@SystemControllerLog(description = "添加预库存")
-	public String addPreStock(@ModelAttribute("preStock") PreStock preStock, HttpSession session)
-
-			throws UnsupportedEncodingException {
+	public String addPreStock(@ModelAttribute("preStock") PreStock preStock, HttpSession session,
+			RedirectAttributes attr, Model model) throws UnsupportedEncodingException {
+		// 单价为零(或为空)时，设备名称必须带括号（）以区分有单价的同类产品
+		String priceNameErr = checkPriceZeroRequiresBracket(preStock.getPrice(), preStock.getName());
+		if (priceNameErr != null) {
+			// 留在添加页提示并回显已填内容，不跳转到列表页
+			model.addAttribute("suppliers", this.supplierService.findAllSupplier(false));
+			model.addAttribute("areas", this.areaService.findAllArea(false));
+			model.addAttribute("units", this.unitService.findAllUnit(false));
+			model.addAttribute("pnames", this.pnameService.findAllName(false));
+			model.addAttribute("ssCs", this.ssCService.findAllSystemClassification(false));
+			model.addAttribute("errorMsg", priceNameErr);
+			model.addAttribute("stock", preStock);
+			return "admin/preStock/add";
+		}
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
 		preStock.setPublisher(user);// 发布人
 		this.preStockService.saveOrUpdate(preStock);

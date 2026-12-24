@@ -76,10 +76,14 @@
 								<div class="row">
 									<!-- edit form column -->
 									<div class="col-md-12 personal-info">
+										<div class="alert alert-danger" th:if="${errorMsg != null and errorMsg != ''}">
+											<button data-dismiss="alert" class="close" type="button">×</button>
+											<th:block th:utext="${errorMsg}"></th:block>
+										</div>
 										<form class="form-horizontal" enctype="multipart/form-data"
 											id="preStockForm" th:action="@{/preStock}" method="post">
 											<input type="hidden" name="_method" value="put"
-												th:if="${stock!=null}" /> <input type="hidden" name="id"
+												th:if="${stock!=null&&stock.id!=null}" /> <input type="hidden" name="id"
 												th:if="${stock!=null&&stock.id!=null}" th:value="${stock.id}">
 												
 											<div class="form-group" id="areaform">
