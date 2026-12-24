@@ -51,6 +51,13 @@ const appState = {
   selectedFaultDetail: '' // 选中的故障详情
 };
 
+// ===== 百度地图小图开关 =====
+// 百度 JSAPI 未做商用授权时会弹"未完成商用授权"警告、瓦片偶发缺失。
+// 设为 false：不加载百度地图脚本、不创建地图实例，彻底消除弹窗和瓦片问题；
+// 定位与地址解析仍走后端 /wechatrp/geocode（已验证正常）。
+// 需要恢复小图时把此值改回 true 即可。
+const MINI_MAP_ENABLED = false;
+
 // 优化8：防抖函数，减少高频事件触发
 function debounce(func, wait = 300) {
   let timeout;
@@ -448,12 +455,14 @@ async function handleLocateClick() {
   DOM.locateBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
 
   try {
-    showLocationStatus('正在加载地图资源，请稍候...', 'info');
-    DOM.bracketedAddressText.textContent = '地图加载中...';
-    
-    // 优化13：地图脚本只加载一次
-    await loadMapScript();
-    appState.mapLoaded = true;
+    showLocationStatus('正在定位并解析地址，请稍候...', 'info');
+    DOM.bracketedAddressText.textContent = '定位中...';
+
+    // 关闭小图时不再加载百度地图脚本（避免未授权弹窗）；定位仍可用
+    if (MINI_MAP_ENABLED) {
+      await loadMapScript();
+      appState.mapLoaded = true;
+    }
     startLocation();
   } catch (error) {
     console.error('定位按钮点击异常:', error);
@@ -856,6 +865,14 @@ function fallbackToFrontendGeocode(lat, lng) {
  * 初始化迷你地图（优化17：减少重复DOM操作）
  */
 function initMiniMap(lat, lng, address) {
+  // 小图关闭：不创建 BMap.Map 实例（弹窗/瓦片缺失均由地图实例触发），容器保持隐藏。
+  // 地址回填由调用方在调用本函数前已完成，这里只兜底再写一次。
+  if (!MINI_MAP_ENABLED) {
+    DOM.mapContainer.classList.add('hidden');
+    if (address) DOM.schoolAddress.value = address;
+    return;
+  }
+
   console.log('初始化迷你地图（BD09坐标）：', lat, lng, '三星设备：', appState.isSamsungDevice);
   
   if (!appState.BMap || !appState.geocoder) {
