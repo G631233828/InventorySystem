@@ -93,6 +93,33 @@ public class StockStatisticsController {
 		binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));
 	}
 
+	/** 取当前登录用户的区域权限（浦东/奉贤等前缀），用于服务端强制过滤统计列表与导出 */
+	private List<String> currentUserRegions(HttpSession session) {
+		User user = (User) session.getAttribute(Contents.USER_SESSION);
+		return user == null ? null : user.getRegion();
+	}
+
+	/** 按用户区域权限过滤区域下拉，只返回有权限的区域（与库存管理 StockController 口径一致） */
+	private List<Area> matchedAreasByRegions(List<String> regionList) {
+		List<Area> all = this.areaService.findAllArea(false);
+		List<Area> matched = new ArrayList<>();
+		if (regionList == null || regionList.isEmpty() || all == null || all.isEmpty()) {
+			return matched;
+		}
+		for (Area area : all) {
+			String areaName = area.getName();
+			if (areaName == null) {
+				continue;
+			}
+			boolean isMatched = regionList.stream().filter(r -> r != null)
+					.anyMatch(region -> areaName.contains(region));
+			if (isMatched) {
+				matched.add(area);
+			}
+		}
+		return matched;
+	}
+
 	@GetMapping("stockStatisticss")
 	@RequiresPermissions(value = "stockStatistics:list")
 	@SystemControllerLog(description = "查询库存统计")
@@ -114,7 +141,10 @@ public class StockStatisticsController {
 		// 区域
 		if(Common.isEmpty(requestBo.getRevoke()))
 			requestBo.setRevoke("2");
-		List<Area> areas = this.areaService.findAllArea(false);
+		// 区域权限：只显示当前用户被授权的区域下拉，并强制注入查询过滤条件
+		List<String> regionList = currentUserRegions(session);
+		requestBo.setRegionList(regionList);
+		List<Area> areas = matchedAreasByRegions(regionList);
 		model.addAttribute("areas", areas);
 		List<Pname> pnames=this.pnameService.findAllName(false);
 		model.addAttribute("pnames", pnames);
@@ -395,9 +425,11 @@ public class StockStatisticsController {
 //			@RequestParam(value = "searchAgent", defaultValue = "") String searchAgent,
 			HttpServletResponse response,
 			HttpServletRequest request,
+			HttpSession session,
 				@ModelAttribute RequestBo bo
 	) throws Exception{
 	
+		bo.setRegionList(currentUserRegions(session));
 		String exportName = Common.fromDateYMD() + "库存统计";
 
 		response.setContentType("application/vnd.ms-excel");
@@ -429,8 +461,10 @@ public class StockStatisticsController {
 //							 @RequestParam(value = "searchAgent", defaultValue = "") String searchAgent,
 							@ModelAttribute RequestBo requestBo,
 							   HttpServletResponse response,
-							 HttpServletRequest request) throws Exception{
+							 HttpServletRequest request,
+							 HttpSession session) throws Exception{
 
+		requestBo.setRegionList(currentUserRegions(session));
 		String exportName = Common.fromDateYMD() + "库存统计";
 
 		response.setContentType("application/vnd.ms-excel");
@@ -462,8 +496,10 @@ public class StockStatisticsController {
 //			@RequestParam(value = "searchAgent", defaultValue = "") String searchAgent,
 			@ModelAttribute RequestBo bo,
 			HttpServletResponse response,
-			HttpServletRequest request) throws Exception{
+			HttpServletRequest request,
+			HttpSession session) throws Exception{
 		
+		bo.setRegionList(currentUserRegions(session));
 		String exportName = bo.getStart()+"~"+bo.getEnd()+"库存统计";
 		
 		response.setContentType("application/vnd.ms-excel");
@@ -498,7 +534,8 @@ public class StockStatisticsController {
 		response.setContentType("application/vnd.ms-excel");
 		String fileName = new String((exportName).getBytes("gb2312"), "ISO8859-1");
 		response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".xlsx");
-		Workbook newExport = this.stockStatisticsService.newExport3(request, search, start, end, type, fileName, areaId, searchAgent);
+		Workbook newExport = this.stockStatisticsService.newExport3(request, search, start, end, type, fileName, areaId,
+				searchAgent, currentUserRegions(session));
 		
 		OutputStream out = response.getOutputStream();
 		newExport.write(out);
@@ -566,6 +603,11 @@ public class StockStatisticsController {
 		String fileName = new String((exportName).getBytes("gb2312"), "ISO8859-1");
 		response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".docx");
 		byte[] exportWord = this.stockStatisticsService.exportWord(id, request, session);
+		if (exportWord == null) {
+			response.setContentType("text/html;charset=utf-8");
+			response.getWriter().write("无权限导出该区域的销货单");
+			return;
+		}
 
 		OutputStream out = response.getOutputStream();
 		out.write(exportWord);
@@ -795,14 +837,16 @@ public void exportProjectStockStatistics (
 		@RequestParam(value = "start", defaultValue = "") String start,
 		@RequestParam(value = "end", defaultValue = "") String end,
 		HttpServletResponse response,
-		HttpServletRequest request) throws Exception{
+		HttpServletRequest request,
+		HttpSession session) throws Exception{
 	
 	String exportName = start+"~"+end+"项目统计";
 	
 	response.setContentType("application/vnd.ms-excel");
 	String fileName = new String((exportName).getBytes("gb2312"), "ISO8859-1");
 	response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".xlsx");
-	Workbook newExport = this.stockStatisticsService.exportStockStatistics(request,start,end);
+	Workbook newExport = this.stockStatisticsService.exportStockStatistics(request,start,end,
+			currentUserRegions(session));
 	
 	OutputStream out = response.getOutputStream();
 	newExport.write(out);

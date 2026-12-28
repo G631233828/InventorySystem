@@ -84,6 +84,7 @@ import zhongchiedu.inventory.pojo.QrCode;
 import zhongchiedu.inventory.pojo.RequestBo;
 import zhongchiedu.inventory.pojo.Sign;
 import zhongchiedu.inventory.pojo.Stock;
+import zhongchiedu.inventory.pojo.Supplier;
 import zhongchiedu.inventory.pojo.StockStatistics;
 import zhongchiedu.inventory.service.AreaService;
 import zhongchiedu.inventory.service.MonthEndStatisticsService;
@@ -179,6 +180,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 				}
 			}
 			query = this.findbySearch(search, start, end, type, query, searchArea, ssC);
+			excludeDisabledSupplier(query);
 			query.with(new Sort(new Order(Direction.DESC, "createTime")));
 			pagination = this.findPaginationByQuery(query, pageNo, pageSize, StockStatistics.class);
 			if (pagination == null)
@@ -806,10 +808,11 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	                    // 增加st.getPname()空值防护，避免NPE
 	                    out.put("t11", Common.isEmpty(st.getPname()) ? "" : (Common.isEmpty(st.getPname().getPm()) ? "" : st.getPname().getPm()));
 	                    out.put("t12", st.getAccepter());
-	                    out.put("t13", st.getDescription());
-                    out.put("t14", Common.isEmpty(st.getSign()) ? "未签名" : "已签名");
+                    out.put("t13", st.getDescription());
+                    // 签名状态以 mysign/othersign 为准（sign 为废弃字段，已签名但导出显示未签名即因误读 sign）
+                    out.put("t14", Common.isEmpty(st.getMysign()) ? "未签名" : "已签名");
                     out.put("t15", isSamePerson(st) ? "/" : (Common.isEmpty(st.getOthersign()) ? "未签名" : "已签名"));
-	                    out.put("t16", Common.isEmpty(st.getPublisher()) ? "" : st.getPublisher().getUserName());
+                    out.put("t16", Common.isEmpty(st.getPublisher()) ? "" : st.getPublisher().getUserName());
 	                    outlist.add(out);
 	                }
 	            }
@@ -1296,6 +1299,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		query.with(new Sort(new Order(Direction.DESC, "createTime")));
 		String end = requestBo.getEnd();
 		query.addCriteria(Criteria.where("revoke").is(false));
+		applyRegionPermission(query, requestBo.getRegionList());
+		excludeDisabledSupplier(query);
 		List<StockStatistics> list = this.find(query, StockStatistics.class);
 		List<Map<String, Object>> inlist = new ArrayList<>();
 		List<Map<String, Object>> outlist = new ArrayList<>();
@@ -1579,6 +1584,12 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	@SystemServiceLog(description = "根据条件查询库存统计-findStockStatistics")
 	public List<StockStatistics> findStockStatistics(String search, String start, String end, String type,
 			String areaId, String searchAgent) {
+		return this.findStockStatistics(search, start, end, type, areaId, searchAgent, null);
+	}
+
+	/** 带区域权限过滤的重载，供导出入口使用 */
+	public List<StockStatistics> findStockStatistics(String search, String start, String end, String type,
+			String areaId, String searchAgent, List<String> regionList) {
 		Query query = new Query();
 
 		if (Common.isNotEmpty(searchAgent)) {
@@ -1587,6 +1598,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		query = this.findbySearch(search, start, end, type, query, areaId, "");
 		query.with(new Sort(new Order(Direction.DESC, "createTime")));
 		query.addCriteria(Criteria.where("revoke").is(false));
+		applyRegionPermission(query, regionList);
+		excludeDisabledSupplier(query);
 		List<StockStatistics> list = this.find(query, StockStatistics.class);
 		return list;
 	}
@@ -1621,6 +1634,29 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		// 根据id获取出库商品
 		StockStatistics stockStatistics = this.findOneById(id, StockStatistics.class);
 		User user = (User) session.getAttribute(Contents.USER_SESSION);
+		// 区域权限校验：单条按 id 导出销货单也不允许越权访问其他区域数据
+		if (user != null && user.getRegion() != null && !user.getRegion().isEmpty()) {
+			List<Object> areaIds = new ArrayList<>();
+			for (Object regionObj : user.getRegion()) {
+				String region = regionObj == null ? null : String.valueOf(regionObj);
+				if (region != null && !region.trim().isEmpty()) {
+					areaIds.addAll(this.areaService.findIdsByName(region));
+				}
+			}
+			String areaId = (stockStatistics != null && stockStatistics.getArea() != null
+					&& stockStatistics.getArea().getId() != null) ? stockStatistics.getArea().getId() : null;
+			if (areaId == null || !areaIds.contains(new ObjectId(areaId))) {
+				return null;
+			}
+		}
+		// 禁用供应商关联的记录不允许单条导出销货单
+		if (stockStatistics != null && stockStatistics.getStock() != null
+				&& stockStatistics.getStock().getId() != null) {
+			List<ObjectId> disabledStockIds = disabledSupplierStockIds();
+			if (disabledStockIds.contains(new ObjectId(stockStatistics.getStock().getId()))) {
+				return null;
+			}
+		}
 		Map<String, Object> dataMap = wordGeneralMessage(stockStatistics, user);
 
 		// 出库单号：同一条记录固定不变（由记录自身出库日期 + id 末6位推导，不落库）
@@ -2114,6 +2150,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	    query.addCriteria(Criteria.where("revoke").is(false));
 	    query.addCriteria(Criteria.where("byRevoke").is(false));
+	    applyRegionPermission(query, requestBo.getRegionList());
+	    excludeDisabledSupplier(query);
 	    List<StockStatistics> list = this.find(query, StockStatistics.class);
 	    List<Map<String, Object>> outlist = new ArrayList<>();
 
@@ -3408,16 +3446,22 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	@Override
 	public Workbook newExport3(HttpServletRequest request, String search, String start, String end, String type,
 			String name, String areaId, String searchAgent) {
+		return this.newExport3(request, search, start, end, type, name, areaId, searchAgent, null);
+	}
+
+	/** 带区域权限过滤的重载 */
+	public Workbook newExport3(HttpServletRequest request, String search, String start, String end, String type,
+			String name, String areaId, String searchAgent, List<String> regionList) {
 
 		// List<Stock> listStock = this.findStocksBySearch(search, areaId, searchAgent);
 		// 获取选择月份的统计数据
-		List<StockStatistics> list1 = this.findStockStatistics(search, start, end, type, areaId, searchAgent);
+		List<StockStatistics> list1 = this.findStockStatistics(search, start, end, type, areaId, searchAgent, regionList);
 
 		Map<String, String> findDateByInputDate = Common.findDateByInputDate(start);
 		String ostart = findDateByInputDate.get("startDate");
 		String oend = findDateByInputDate.get("endDate");
 
-		List<StockStatistics> list2 = this.findStockStatistics(search, ostart, oend, type, areaId, searchAgent);
+		List<StockStatistics> list2 = this.findStockStatistics(search, ostart, oend, type, areaId, searchAgent, regionList);
 		List<StockStatistics> list = list1.stream().filter(item -> list2.stream().map(e -> e.getStock().getId())
 				.collect(Collectors.toList()).contains(item.getStock().getId())).collect(Collectors.toList());
 
@@ -3584,6 +3628,79 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	}
 
+	/**
+	 * 统一区域权限过滤：按当前登录用户的区域权限（浦东/奉贤等前缀），
+	 * 只保留统计记录 area.$id 属于授权区域的记录。
+	 * regionList 为空表示不限制（与库存管理 StockController 口径一致）。
+	 * 直接作用在 StockStatistics 自身的 area 字段上，作为 AND 条件叠加，
+	 * 只收紧不放宽，避免任何导出/列表绕过区域权限。
+	 */
+	private void applyRegionPermission(Query query, List<String> regionList) {
+		if (regionList == null || regionList.isEmpty()) {
+			return;
+		}
+		List<Object> areaIds = new ArrayList<>();
+		for (String region : regionList) {
+			if (region != null && !region.trim().isEmpty()) {
+				areaIds.addAll(this.areaService.findIdsByName(region));
+			}
+		}
+		query.addCriteria(Criteria.where("area.$id").in(areaIds));
+	}
+
+	/**
+	 * 获取禁用供应商关联的所有库存 ObjectId（库存统计记录通过 stock.$id 关联库存，供应商挂在库存上）
+	 */
+	private List<ObjectId> disabledSupplierStockIds() {
+		Query sq = new Query();
+		sq.addCriteria(Criteria.where("isDisable").is(true));
+		sq.addCriteria(Criteria.where("isDelete").is(false));
+		List<Supplier> disabled = this.supplierService.find(sq, Supplier.class);
+		List<ObjectId> ids = new ArrayList<>();
+		if (disabled == null || disabled.isEmpty()) {
+			return ids;
+		}
+		List<ObjectId> supplierIds = disabled.stream().map(s -> new ObjectId(s.getId()))
+				.collect(Collectors.toList());
+		Query stq = new Query();
+		stq.addCriteria(Criteria.where("supplier.$id").in(supplierIds));
+		List<Stock> stocks = this.stockService.find(stq, Stock.class);
+		if (stocks != null) {
+			for (Stock st : stocks) {
+				ids.add(new ObjectId(st.getId()));
+			}
+		}
+		return ids;
+	}
+
+	/**
+	 * 排除禁用供应商关联的库存统计记录：stock.$id not in (禁用供应商的库存 ids)。
+	 * 用 $nor + $in，避免与查询中已有的 stock.$id in (...) 条件冲突被覆盖。
+	 * 注意：Spring Data MongoDB 2.0.8 的 Query.addCriteria 以 getKey() 去重，
+	 * norOperator/andOperator/orOperator 构造的 Criteria 的 key 均为 null，
+	 * 一个 Query 只允许存在一个 null-key criteria。此处用自定义 CriteriaDefinition
+	 * 提供一个不与任何字段冲突的唯一 key，仅在 getCriteriaObject() 输出 $nor 文档，
+	 * 避免与调用方已有的 $and/$or 条件冲突导致 InvalidMongoDbApiUsageException。
+	 */
+	private void excludeDisabledSupplier(Query query) {
+		List<ObjectId> disabledStockIds = disabledSupplierStockIds();
+		if (!disabledStockIds.isEmpty()) {
+			final org.bson.Document nor = new org.bson.Document("$nor",
+					java.util.Collections.singletonList(new org.bson.Document("stock.$id",
+							new org.bson.Document("$in", disabledStockIds))));
+			query.addCriteria(new org.springframework.data.mongodb.core.query.CriteriaDefinition() {
+				@Override
+				public org.bson.Document getCriteriaObject() {
+					return nor;
+				}
+				@Override
+				public String getKey() {
+					return "__excludeDisabledSupplier__";
+				}
+			});
+		}
+	}
+
 	public Query newQueryByRequestBo(RequestBo requestBo) {
 		Query query = new Query();
 		Criteria ca = new Criteria();
@@ -3680,6 +3797,10 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			ca.andOperator(ca1);
 		}
 		query.addCriteria(ca);
+		// 区域权限过滤（列表 + newExport 共用此查询构造器）
+		applyRegionPermission(query, requestBo.getRegionList());
+		// 排除禁用供应商关联的库存统计记录（列表 + newExport 共用）
+		excludeDisabledSupplier(query);
 		query.with(new Sort(new Order(Direction.DESC, "createTime")));
 		return query;
 	}
@@ -3740,9 +3861,14 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	
 
 	public Workbook exportStockStatistics(HttpServletRequest request, String start, String end) {
+		return this.exportStockStatistics(request, start, end, null);
+	}
+
+	/** 带区域权限过滤的重载 */
+	public Workbook exportStockStatistics(HttpServletRequest request, String start, String end, List<String> regionList) {
 		// List<Stock> listStock = this.findStocksBySearch(search, areaId, searchAgent);
 		// 获取选择月份的统计数据
-		List<StockStatistics> list = this.findStockStatisticsbySE(start, end);
+		List<StockStatistics> list = this.findStockStatisticsbySE(start, end, regionList);
 
 		List<Map<String, Object>> inlist = new ArrayList<>();
 //				项目名称	供应商	设备名称	品名型号	出库时间	出库数量	单价	     总价	    单位	    负责人	客户	    领料人	项目助理	操作人
@@ -3797,6 +3923,10 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	// 根据开始 结束时间查看出库统计
 	private List<StockStatistics> findStockStatisticsbySE(String start, String end) {
+		return this.findStockStatisticsbySE(start, end, null);
+	}
+
+	private List<StockStatistics> findStockStatisticsbySE(String start, String end, List<String> regionList) {
 
 		Query query = new Query();
 
@@ -3806,6 +3936,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 		query.addCriteria(Criteria.where("isDisable").is(false));
 		query.addCriteria(Criteria.where("inOrOut").is(false));
 		query.addCriteria(Criteria.where("depotTime").gte(start).lte(end));
+		applyRegionPermission(query, regionList);
+		excludeDisabledSupplier(query);
 
 		return this.find(query, StockStatistics.class);
 

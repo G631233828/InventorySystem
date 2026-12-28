@@ -159,6 +159,7 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 		}
 		query.addCriteria(Criteria.where("isDisable").is(isdisable == true ? true : false));
 		query.addCriteria(Criteria.where("isDelete").is(false));
+		excludeDisabledSupplier(query);
 
 		List<Stock> list = this.find(query, Stock.class);
 		List<Stock> rlist = new ArrayList<Stock>();
@@ -227,6 +228,7 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 				query = this.findbySearch(search, query);
 			}
 			query.addCriteria(Criteria.where("isDelete").is(false));
+			excludeDisabledSupplier(query);
 			query.with(new Sort(new Order(Direction.DESC, "createTime")));
 //			query.with(new Sort(new Order(Direction.DESC, "updateTime")));
 //			query.with(new Sort(new Order(Direction.DESC, "inventory"))); 按库存量排序
@@ -275,6 +277,54 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 	}
 	
 	
+	/**
+	 * 获取被禁用供应商的 ObjectId 列表（isDisable=true 且未删除）。
+	 * 与列表明细行 th:if="${stock?.supplier?.isDisable == false || stock?.supplier == null}" 口径一致：
+	 * 只有供应商被禁用的库存才排除，无供应商的库存保留。
+	 */
+	private List<ObjectId> disabledSupplierIds() {
+		Query sq = new Query();
+		sq.addCriteria(Criteria.where("isDisable").is(true));
+		sq.addCriteria(Criteria.where("isDelete").is(false));
+		List<Supplier> disabled = this.supplierService.find(sq, Supplier.class);
+		List<ObjectId> ids = new ArrayList<>();
+		if (disabled != null) {
+			for (Supplier s : disabled) {
+				ids.add(new ObjectId(s.getId()));
+			}
+		}
+		return ids;
+	}
+
+	/**
+	 * 排除禁用供应商的库存：supplier.$id not in (禁用供应商 id 列表)。
+	 * 采用 $nor + $in 形式，避免与查询中已有的 supplier.$id in (...) 条件冲突被覆盖。
+	 * 注意：Spring Data MongoDB 2.0.8 的 Query.addCriteria 以 getKey() 去重，
+	 * norOperator/andOperator/orOperator 构造的 Criteria 的 key 均为 null，
+	 * 一个 Query 只允许存在一个 null-key criteria。此处用自定义 CriteriaDefinition
+	 * 提供唯一 key，仅在 getCriteriaObject() 输出 $nor，避免与调用方已有的 $and/$or 冲突。
+	 * 挂载后列表明细、合计栏、导出口径天然一致（合计栏基于同一份 datas 求和）。
+	 */
+	private Query excludeDisabledSupplier(Query query) {
+		List<ObjectId> disabledIds = disabledSupplierIds();
+		if (!disabledIds.isEmpty()) {
+			final org.bson.Document nor = new org.bson.Document("$nor",
+					java.util.Collections.singletonList(new org.bson.Document("supplier.$id",
+							new org.bson.Document("$in", disabledIds))));
+			query.addCriteria(new org.springframework.data.mongodb.core.query.CriteriaDefinition() {
+				@Override
+				public org.bson.Document getCriteriaObject() {
+					return nor;
+				}
+				@Override
+				public String getKey() {
+					return "__excludeDisabledSupplier__";
+				}
+			});
+		}
+		return query;
+	}
+
 	//stockArea  0 所有区域 1 浦东 2 奉贤
 	public Query findByRequestBo(RequestBo requestBo, Query query) {
 		Criteria ca = new Criteria();
@@ -355,6 +405,8 @@ public class StockServiceImpl extends GeneralServiceImpl<Stock> implements Stock
 				query.addCriteria(ca);
 			}
 		}
+		// 列表明细、合计栏（基于 datas 求和）、exportTJ/exportTJSplit 共用此方法，统一排除禁用供应商
+		excludeDisabledSupplier(query);
 		return query;
 	}
 

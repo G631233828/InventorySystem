@@ -36,7 +36,11 @@ public class RequestBo {
     private String searchArea;//区域选择
 
     private List<String> stockArea;//区域选择
-    
+
+    // 当前登录用户的区域权限（浦东/奉贤等前缀），由 Controller 从 session 注入，
+    // 仅用于服务端强制过滤统计列表与导出数据，不接受前端传参覆盖
+    private List<String> regionList;
+
     private String  ssC;//分类
 
     private String id;//

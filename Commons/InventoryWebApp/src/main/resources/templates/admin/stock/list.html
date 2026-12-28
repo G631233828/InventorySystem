@@ -571,11 +571,11 @@
                                             th:style="${#lists.contains(listColums,'supplier')}?'':'display:none;'"></th>
                                         <th class="numeric inventory"
                                             th:style="${#lists.contains(listColums,'inventory')}?'':'display:none;'">
-                                            [[${#aggregates.sum(pageList?.datas.![inventory==null?0:inventory])}]]
+                                            [[${#aggregates.sum(pageList?.datas.?[supplier?.isDisable == false || supplier == null].![inventory==null?0:inventory])}]]
                                         </th>
                                           <th class="numeric inventory"
                                             th:style="${#lists.contains(listColums,'remainingNum')}?'':'display:none;'">
-                                            [[${#aggregates.sum(pageList?.datas.![remainingNum==null?0:remainingNum])}]]
+                                            [[${#aggregates.sum(pageList?.datas.?[supplier?.isDisable == false || supplier == null].![remainingNum==null?0:remainingNum])}]]
                                         </th>
                                       <!--   <th class="numeric email"
                                             th:style="${#lists.contains(listColums,'email')}?'':'display:none;'"></th> -->
