@@ -170,6 +170,7 @@ public class ShiroConfig {
 		filterChainDefinitionMap.put("/voiceSearch.html", "anon");
 		filterChainDefinitionMap.put("index", "user,addPrincipal");
 		filterChainDefinitionMap.put("toindex", "user,addPrincipal");
+		filterChainDefinitionMap.put("/", "user,addPrincipal");
 		filterChainDefinitionMap.put("/img/**", "anon");
 		filterChainDefinitionMap.put("/wechat/**", "anon");
 		filterChainDefinitionMap.put("/Templates/**", "anon");

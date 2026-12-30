@@ -33,7 +33,7 @@ public class LoginHandlerInterceptor implements HandlerInterceptor {
 		String urlid = request.getParameter("urlid");
 		if(Common.isNotEmpty(urlid)){
 			session.setAttribute(Contents.MENU_ID, urlid);
-		}else if(request.getRequestURI().endsWith("/toindex")){
+		}else if(request.getRequestURI().endsWith("/toindex") || request.getRequestURI().endsWith("/")){
 			session.removeAttribute(Contents.MENU_ID);
 		}
 		

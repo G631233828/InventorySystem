@@ -6,9 +6,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -203,6 +205,150 @@ public class InventoryReportServiceImpl {
 
 	// ====================== 首页看板 ======================
 
+	/** 从 DBRef / Document / Map / String 中取 ObjectId，避免加载实体 */
+	private static ObjectId objectIdOf(Object v) {
+		if (v == null) {
+			return null;
+		}
+		if (v instanceof ObjectId) {
+			return (ObjectId) v;
+		}
+		Object id = null;
+		if (v instanceof com.mongodb.DBRef) {
+			id = ((com.mongodb.DBRef) v).getId();
+		} else if (v instanceof Map) {
+			id = ((Map<?, ?>) v).get("$id");
+		} else if (v instanceof String) {
+			try {
+				return new ObjectId((String) v);
+			} catch (Exception e) {
+				return null;
+			}
+		}
+		if (id == null) {
+			return null;
+		}
+		if (id instanceof ObjectId) {
+			return (ObjectId) id;
+		}
+		try {
+			return new ObjectId(id.toString());
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private static Double doubleOf(Object v) {
+		if (v == null) {
+			return null;
+		}
+		if (v instanceof Number) {
+			return ((Number) v).doubleValue();
+		}
+		try {
+			return Double.valueOf(v.toString().trim());
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private static boolean boolOf(Object v, boolean def) {
+		return v instanceof Boolean ? (Boolean) v : def;
+	}
+
+	private List<ObjectId> disabledSupplierObjectIds() {
+		Query q = new Query();
+		q.addCriteria(Criteria.where("isDisable").is(true));
+		q.addCriteria(Criteria.where("isDelete").is(false));
+		List<Supplier> disabled = this.mongoTemplate.find(q, Supplier.class);
+		if (disabled == null || disabled.isEmpty()) {
+			return Collections.emptyList();
+		}
+		return disabled.stream().map(s -> new ObjectId(s.getId())).collect(Collectors.toList());
+	}
+
+	/** 查禁用供应商名下库存 ID（只取 _id，不加载实体 DBRef） */
+	private List<ObjectId> disabledStockIdsOf(List<ObjectId> supplierIds) {
+		if (supplierIds == null || supplierIds.isEmpty()) {
+			return Collections.emptyList();
+		}
+		Query q = new Query();
+		q.addCriteria(Criteria.where("supplier.$id").in(supplierIds));
+		q.fields().include("_id");
+		List<Document> stocks = this.mongoTemplate.find(q, Document.class, "stock");
+		if (stocks == null || stocks.isEmpty()) {
+			return Collections.emptyList();
+		}
+		List<ObjectId> ids = new ArrayList<>();
+		for (Document sd : stocks) {
+			ObjectId id = objectIdOf(sd.get("_id"));
+			if (id != null) {
+				ids.add(id);
+			}
+		}
+		return ids;
+	}
+
+	/** 统计集合的公共条件：未撤销 + 区域权限 + 排除禁用供应商 */
+	private Query statsRawQuery(List<ObjectId> areaIds, List<ObjectId> disabledStockIds) {
+		Query q = new Query();
+		q.addCriteria(Criteria.where("revoke").is(false));
+		q.addCriteria(Criteria.where("byRevoke").is(false));
+		if (areaIds != null) {
+			q.addCriteria(Criteria.where("area.$id").in(areaIds));
+		}
+		if (!disabledStockIds.isEmpty()) {
+			q.addCriteria(norCriteria("stock.$id", disabledStockIds, "__homeExcludeDisabledStockRef__"));
+		}
+		return q;
+	}
+
+	/** 库存主表公共条件：未删除 + 区域权限 + 排除禁用供应商 */
+	private Query stockRawQuery(List<ObjectId> areaIds, List<ObjectId> disabledSupplierIds) {
+		Query q = new Query();
+		q.addCriteria(Criteria.where("isDelete").is(false));
+		if (areaIds != null) {
+			q.addCriteria(Criteria.where("area.$id").in(areaIds));
+		}
+		if (!disabledSupplierIds.isEmpty()) {
+			q.addCriteria(norCriteria("supplier.$id", disabledSupplierIds, "__homeExcludeDisabledSupplier__"));
+		}
+		return q;
+	}
+
+	/** 按月结流水单价缺失时，批量取关联库存单价 */
+	private Map<ObjectId, BigDecimal> loadStockPrices(List<Document> statDocs) {
+		Set<ObjectId> sids = new HashSet<>();
+		for (Document doc : statDocs) {
+			if (parsePrice(str(doc.get("price"))) == null) {
+				ObjectId sid = objectIdOf(doc.get("stock"));
+				if (sid != null) {
+					sids.add(sid);
+				}
+			}
+		}
+		Map<ObjectId, BigDecimal> prices = new HashMap<>();
+		if (sids.isEmpty()) {
+			return prices;
+		}
+		Query q = new Query(Criteria.where("_id").in(new ArrayList<>(sids)));
+		q.fields().include("price");
+		for (Document sd : this.mongoTemplate.find(q, Document.class, "stock")) {
+			BigDecimal p = parsePrice(str(sd.get("price")));
+			if (p != null) {
+				ObjectId sid = objectIdOf(sd.get("_id"));
+				if (sid != null) {
+					prices.put(sid, p);
+				}
+			}
+		}
+		return prices;
+	}
+
+	/**
+	 * 首页看板：指标与趋势直接读原始 BSON，避免 StockStatistics 上 12 个 @DBRef
+	 * 带来的 N+1 查询；列表只查 6 条实体用于页面展示。
+	 */
 	public Map<String, Object> homeDashboard(List<String> regionList, String today) {
 		Map<String, Object> model = new HashMap<>();
 		if (today == null || today.length() < 10) {
@@ -212,54 +358,80 @@ public class InventoryReportServiceImpl {
 		String monthStart = day.substring(0, 7) + "-01";
 		String monthEnd = day + " 23:59:59";
 
-		Query todayInQ = new Query();
+		// 权限范围与禁用供应商每次请求只计算一次
+		List<ObjectId> areaIds = authorizedAreaIds(regionList);
+		List<ObjectId> disabledSupplierIds = disabledSupplierObjectIds();
+		List<ObjectId> disabledStockIds = disabledStockIdsOf(disabledSupplierIds);
+
+		// 今日入库 / 出库（展示 6 条）
+		Query todayInQ = statsRawQuery(areaIds, disabledStockIds);
 		todayInQ.addCriteria(Criteria.where("inOrOut").is(true));
 		todayInQ.addCriteria(Criteria.where("storageTime").regex(day));
-		model.put("in", limitStats(todayInQ, regionList, 6));
+		todayInQ.limit(6);
+		model.put("in", this.mongoTemplate.find(todayInQ, StockStatistics.class));
 
-		Query todayOutQ = new Query();
+		Query todayOutQ = statsRawQuery(areaIds, disabledStockIds);
 		todayOutQ.addCriteria(Criteria.where("inOrOut").is(false));
 		todayOutQ.addCriteria(Criteria.where("depotTime").regex(day));
-		model.put("out", limitStats(todayOutQ, regionList, 6));
+		todayOutQ.limit(6);
+		model.put("out", this.mongoTemplate.find(todayOutQ, StockStatistics.class));
 
-		Query lowQ = new Query();
+		// 库存报警：精确计数 + 展示 6 条
+		Query lowQ = stockRawQuery(areaIds, disabledSupplierIds);
 		lowQ.addCriteria(Criteria.where("inventory").gt(0).lte(3));
-		lowQ.addCriteria(Criteria.where("isDelete").is(false));
-		applyRegion(lowQ, regionList);
-		excludeDisabledDirect(lowQ);
+		long lowCount = this.mongoTemplate.count(lowQ, "stock");
 		lowQ.with(new Sort(new Order(Direction.ASC, "inventory")));
-		List<Stock> lowAll = this.mongoTemplate.find(lowQ, Stock.class);
-		model.put("low", lowAll.subList(0, Math.min(6, lowAll.size())));
+		lowQ.limit(6);
+		model.put("low", this.mongoTemplate.find(lowQ, Stock.class));
 
+		// 预入库：精确计数 + 展示 6 条
 		Query preQ = new Query();
 		preQ.addCriteria(Criteria.where("status").is(1));
 		preQ.addCriteria(Criteria.where("isDelete").is(false));
-		applyRegion(preQ, regionList);
-		List<PreStock> preAll = this.mongoTemplate.find(preQ, PreStock.class);
-		model.put("preStocks", preAll.subList(0, Math.min(6, preAll.size())));
+		if (areaIds != null) {
+			preQ.addCriteria(Criteria.where("area.$id").in(areaIds));
+		}
+		long preInCount = this.mongoTemplate.count(preQ, PreStock.class);
+		preQ.limit(6);
+		model.put("preStocks", this.mongoTemplate.find(preQ, PreStock.class));
 
+		// 预出库：精确计数 + 展示 6 条（口径同原逻辑，不含 revoke 条件）
 		Query pickQ = new Query();
 		pickQ.addCriteria(Criteria.where("status").is(1));
 		pickQ.addCriteria(Criteria.where("isDelete").is(false));
-		applyRegion(pickQ, regionList);
-		excludeDisabledByStockRef(pickQ);
-		List<PickUpApplication> pickAll = this.mongoTemplate.find(pickQ, PickUpApplication.class);
-		model.put("pickUpApplication", pickAll.subList(0, Math.min(6, pickAll.size())));
+		if (areaIds != null) {
+			pickQ.addCriteria(Criteria.where("area.$id").in(areaIds));
+		}
+		if (!disabledStockIds.isEmpty()) {
+			pickQ.addCriteria(norCriteria("stock.$id", disabledStockIds, "__homeExcludeDisabledPickStock__"));
+		}
+		long preOutCount = this.mongoTemplate.count(pickQ, PickUpApplication.class);
+		pickQ.limit(6);
+		model.put("pickUpApplication", this.mongoTemplate.find(pickQ, PickUpApplication.class));
 
-		Query monthQ = new Query();
+		// 本月入库 / 出库数量与金额（原生 BSON，按需补查库存单价）
+		Query monthQ = statsRawQuery(areaIds, disabledStockIds);
 		monthQ.addCriteria(new Criteria().orOperator(
 				Criteria.where("storageTime").gte(monthStart).lte(monthEnd),
 				Criteria.where("depotTime").gte(monthStart).lte(monthEnd)));
-		List<StockStatistics> monthStats = validStats(monthQ, regionList);
+		monthQ.fields().include("num").include("inOrOut").include("price").include("stock");
+		monthQ.limit(MAX_STATS_ROWS);
+		List<Document> monthDocs = this.mongoTemplate.find(monthQ, Document.class, "stockStatistics");
 
+		Map<ObjectId, BigDecimal> stockPrices = loadStockPrices(monthDocs);
 		BigDecimal monthInQty = BigDecimal.ZERO.setScale(2);
 		BigDecimal monthInAmt = BigDecimal.ZERO.setScale(2);
 		BigDecimal monthOutQty = BigDecimal.ZERO.setScale(2);
 		BigDecimal monthOutAmt = BigDecimal.ZERO.setScale(2);
-		for (StockStatistics st : monthStats) {
-			BigDecimal q = toDecimal2(st.getNum());
-			BigDecimal amt = money(lineAmount(st, q));
-			if (st.isInOrOut()) {
+		for (Document doc : monthDocs) {
+			BigDecimal q = toDecimal2(doubleOf(doc.get("num")));
+			BigDecimal p = parsePrice(str(doc.get("price")));
+			if (p == null) {
+				ObjectId sid = objectIdOf(doc.get("stock"));
+				p = sid == null ? null : stockPrices.get(sid);
+			}
+			BigDecimal amt = money(q.multiply(p == null ? BigDecimal.ZERO : normalizePrice(p)));
+			if (boolOf(doc.get("inOrOut"), false)) {
 				monthInQty = monthInQty.add(q);
 				monthInAmt = monthInAmt.add(amt);
 			} else {
@@ -268,37 +440,38 @@ public class InventoryReportServiceImpl {
 			}
 		}
 
-		Query stockQ = new Query();
-		stockQ.addCriteria(Criteria.where("isDelete").is(false));
-		applyRegion(stockQ, regionList);
-		excludeDisabledDirect(stockQ);
-		List<Stock> allStocks = this.mongoTemplate.find(stockQ, Stock.class);
+		// 当前库存品类数、总数量、总金额（原生 BSON）
+		Query stockKpiQ = stockRawQuery(areaIds, disabledSupplierIds);
+		stockKpiQ.fields().include("inventory").include("price");
+		List<Document> stockDocs = this.mongoTemplate.find(stockKpiQ, Document.class, "stock");
 		BigDecimal stockQty = BigDecimal.ZERO.setScale(2);
 		BigDecimal stockAmt = BigDecimal.ZERO.setScale(2);
-		for (Stock s : allStocks) {
-			BigDecimal q = toDecimal2(s.getInventory());
-			BigDecimal p = parsePrice(s.getPrice());
+		for (Document sd : stockDocs) {
+			BigDecimal q = toDecimal2(doubleOf(sd.get("inventory")));
+			BigDecimal p = parsePrice(str(sd.get("price")));
 			stockQty = stockQty.add(q);
 			stockAmt = stockAmt.add(money(q.multiply(p == null ? BigDecimal.ZERO : normalizePrice(p))));
 		}
 
-		Query unsignQ = new Query();
+		// 未签名精确计数（只读 count，不反序列化实体）
+		Query unsignQ = statsRawQuery(areaIds, disabledStockIds);
 		unsignQ.addCriteria(Criteria.where("inOrOut").is(false));
 		unsignQ.addCriteria(Criteria.where("mysign").exists(false));
-		long unsignCount = countStats(unsignQ, regionList);
+		long unsignCount = this.mongoTemplate.count(unsignQ, "stockStatistics");
 
-		model.put("kpiStockCount", allStocks.size());
+		model.put("kpiStockCount", stockDocs.size());
 		model.put("kpiStockQty", stockQty.toPlainString());
 		model.put("kpiStockAmount", money(stockAmt).toPlainString());
 		model.put("kpiMonthInQty", monthInQty.toPlainString());
 		model.put("kpiMonthInAmount", money(monthInAmt).toPlainString());
 		model.put("kpiMonthOutQty", monthOutQty.toPlainString());
 		model.put("kpiMonthOutAmount", money(monthOutAmt).toPlainString());
-		model.put("kpiLowCount", lowAll.size());
-		model.put("kpiPreInCount", preAll.size());
-		model.put("kpiPreOutCount", pickAll.size());
+		model.put("kpiLowCount", lowCount);
+		model.put("kpiPreInCount", preInCount);
+		model.put("kpiPreOutCount", preOutCount);
 		model.put("kpiUnsignCount", unsignCount);
 
+		// 近 6 个月趋势：仅累加数量，原生 BSON
 		List<String> trendMonths = new ArrayList<>();
 		List<BigDecimal> trendIn = new ArrayList<>();
 		List<BigDecimal> trendOut = new ArrayList<>();
@@ -307,18 +480,21 @@ public class InventoryReportServiceImpl {
 			String ym = d.minusMonths(i).toString().substring(0, 7);
 			String s = ym + "-01";
 			String e = ym + "-31 23:59:59";
-			Query q = new Query();
+			Query q = statsRawQuery(areaIds, disabledStockIds);
 			q.addCriteria(new Criteria().orOperator(
 					Criteria.where("storageTime").gte(s).lte(e),
 					Criteria.where("depotTime").gte(s).lte(e)));
-			List<StockStatistics> ms = validStats(q, regionList);
+			q.fields().include("num").include("inOrOut");
+			q.limit(MAX_STATS_ROWS);
+			List<Document> ms = this.mongoTemplate.find(q, Document.class, "stockStatistics");
 			BigDecimal inQ = BigDecimal.ZERO.setScale(2);
 			BigDecimal outQ = BigDecimal.ZERO.setScale(2);
-			for (StockStatistics st : ms) {
-				if (st.isInOrOut()) {
-					inQ = inQ.add(toDecimal2(st.getNum()));
+			for (Document doc : ms) {
+				BigDecimal n = toDecimal2(doubleOf(doc.get("num")));
+				if (boolOf(doc.get("inOrOut"), false)) {
+					inQ = inQ.add(n);
 				} else {
-					outQ = outQ.add(toDecimal2(st.getNum()));
+					outQ = outQ.add(n);
 				}
 			}
 			trendMonths.add(ym.substring(5) + "月");

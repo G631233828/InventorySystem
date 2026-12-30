@@ -211,7 +211,7 @@ public class LoginController {
 	private @Autowired zhongchiedu.inventory.service.Impl.InventoryReportServiceImpl inventoryReportService;
 	
 	
-	@RequestMapping(value="/toindex")
+	@RequestMapping(value={"/", "/toindex"})
 	@SystemControllerLog(description = "用户登陆成功")
 	public String toindex(Model model, HttpSession session){
 		User user = (User) session.getAttribute(Contents.USER_SESSION);

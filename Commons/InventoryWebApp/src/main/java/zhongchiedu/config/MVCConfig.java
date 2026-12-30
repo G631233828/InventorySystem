@@ -95,7 +95,9 @@ public class MVCConfig extends WebMvcConfigurerAdapter {
 			@Override
 			public void addInterceptors(InterceptorRegistry registry) {
 				//registry.addInterceptor(sessionInterceptor()).addPathPatterns("/**").excludePathPatterns("/index.html","/user/login");
-				registry.addInterceptor(loginHandlerInterceptor()).addPathPatterns("/**").excludePathPatterns("/index.html","/user/login","/text");
+				registry.addInterceptor(loginHandlerInterceptor()).addPathPatterns("/**")
+						.excludePathPatterns("/index.html","/user/login","/text",
+								"/assets/**","/plugs/**","/js/**","/img/**","/upload/**","/Templates/**","/favicon.ico");
 			}
 			
 		};
