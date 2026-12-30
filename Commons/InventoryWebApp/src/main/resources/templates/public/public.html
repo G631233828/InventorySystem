@@ -94,8 +94,10 @@
 			<div class="skin-part">
 				<div id="tree-wrap">
 					<div class="side-bar">
-						<ul class="topnav menu-left-nest">
-							
+					<ul class="topnav menu-left-nest">
+							<li><a class="tooltip-tip ajax-load" th:href="@{/toindex}"
+								title="首页"><i class="entypo-home"></i><span>首页</span></a></li>
+						
 							<li th:each="res:${session.resourceslist}"
 								th:if="${res.type} eq '0'"><a class="tooltip-tip ajax-load"
 								href="#" th:title="${res.name}"> <i th:class="${res.icon}"></i>
@@ -146,7 +148,9 @@
 		<div id="paper-top">
 			<div class="col-lg-3">
 				<h2 class="tittle-content-header">
-					<i class="icon-window"></i> <span
+					<i class="icon-window"></i>
+					<span th:if="${session.menuid == null}">首页</span>
+					<span
 						th:if="${session.menuid eq res.id}"
 						th:each="res:${session.resourceslist}" th:text="${res.name}">
 					</span>

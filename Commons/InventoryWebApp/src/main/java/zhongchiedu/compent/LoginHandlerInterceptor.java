@@ -33,6 +33,8 @@ public class LoginHandlerInterceptor implements HandlerInterceptor {
 		String urlid = request.getParameter("urlid");
 		if(Common.isNotEmpty(urlid)){
 			session.setAttribute(Contents.MENU_ID, urlid);
+		}else if(request.getRequestURI().endsWith("/toindex")){
+			session.removeAttribute(Contents.MENU_ID);
 		}
 		
 		//修改权限之后需要去刷新用户的权限
