@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
+	xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+
+<head th:include="public/public_css::pub_css"></head>
+<head>
+<meta charset="utf-8">
+<style>
+.inv-bak-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+.inv-bak-btn { display: inline-block; padding: 8px 16px; background: #3e8ef7; color: #fff; border: none; border-radius: 5px; font-size: 13px; cursor: pointer; text-decoration: none; }
+.inv-bak-btn:hover { background: #2f7be0; color: #fff; }
+.inv-bak-meta { font-size: 12px; color: #7f8c9a; }
+.inv-bak-tip { padding: 10px 12px; background: #eef7ee; border: 1px solid #cde5cd; border-radius: 5px; font-size: 12px; color: #2f6b3a; margin-bottom: 12px; }
+.inv-bak-warn { padding: 10px 12px; background: #fff7e6; border: 1px solid #f0d9a8; border-radius: 5px; font-size: 12px; color: #8a5a00; margin-top: 14px; }
+.inv-bak-table th, .inv-bak-table td { padding: 8px 10px; font-size: 12px; }
+.inv-bak-code { display: block; margin-top: 8px; padding: 8px 10px; background: #f4f6f8; border-radius: 4px; font-family: monospace; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+
+<body>
+	<div id="preloader"><div id="status">&nbsp;</div></div>
+	<div th:replace="public/public::top"></div>
+	<div th:replace="public/public::left(activeUri='system')"></div>
+
+	<div class="wrap-fluid">
+		<div class="container-fluid paper-wrap bevel tlbr">
+			<div th:replace="public/public::title"></div>
+			<div th:replace="public/public::menu"></div>
+
+			<div class="content-wrap">
+				<div class="row">
+					<div class="col-lg-12">
+						<div class="nest">
+							<div class="title-alt">
+								<h6><span class="fontawesome-resize-horizontal"></span>&nbsp;数据备份</h6>
+							</div>
+							<div class="content-wrap">
+								<div class="body-nest">
+									<div class="inv-bak-bar">
+										<form th:action="@{/backup/trigger}" method="post" style="margin:0;">
+											<button type="submit" class="inv-bak-btn">立即备份</button>
+										</form>
+										<span class="inv-bak-meta"
+											th:text="'共 ' + ${totalCount} + ' 份 / 合计 ' + ${totalSizeText} + ' · 每天 02:00 自动全量 · 保留 30 天'"></span>
+									</div>
+									<div class="inv-bak-tip" th:if="${queued}">
+										已提交备份请求，后台约 1 分钟内生成新备份，请稍后刷新本页面查看。
+									</div>
+									<div class="inv-bak-warn" th:if="${!dirExists}">
+										未检测到服务器备份目录 /zc/inventory-backup，请确认宿主机备份脚本与 cron 已部署。
+									</div>
+									<table class="table-striped footable-res footable metro-blue inv-bak-table">
+										<thead>
+											<tr><th>备份时间</th><th>类型</th><th>文件大小</th><th>文件名</th><th>操作</th></tr>
+										</thead>
+										<tbody>
+											<tr th:each="b:${backups}">
+												<td th:text="${b.time}"></td>
+												<td th:text="${b.modeText}"></td>
+												<td th:text="${b.sizeText}"></td>
+												<td th:text="${b.name}"></td>
+												<td><a th:href="@{/backup/download(name=${b.name})}">下载备份包</a></td>
+											</tr>
+											<tr th:if="${#lists.isEmpty(backups)}">
+												<td colspan="5" style="text-align:center;color:#7f8c9a;">暂无备份记录</td>
+											</tr>
+										</tbody>
+									</table>
+									<div class="inv-bak-warn">
+										<strong>恢复说明（需管理员在服务器上操作，会覆盖现有数据）</strong>
+										<span class="inv-bak-code">podman stop tomcat
+podman exec mongodb sh -c "rm -rf /tmp/inv_restore &amp;&amp; mkdir -p /tmp/inv_restore"
+tar -xzf /home/docker/zc/inventory-backup/inventory_YYYYMMDD_HHMMSS.tar.gz -C /tmp/inv_restore
+podman cp /tmp/inv_restore/Inventory2024 mongodb:/tmp/inv_restore/
+podman exec mongodb mongorestore --drop --db Inventory2024 /tmp/inv_restore/Inventory2024
+podman exec mongodb rm -rf /tmp/inv_restore
+rm -rf /tmp/inv_restore
+podman start tomcat</span>
+										恢复前建议先对当前库执行一次备份；本页仅提供下载与说明，不提供一键恢复。
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div th:replace="public/public::myModal"></div>
+		</div>
+	</div>
+	<div th:replace="public/public::right"></div>
+	<div th:replace="public/public_js::pub_js"></div>
+	<div th:replace="public/public_js::public_script"></div>
+	<div th:replace="public/public::footer"></div>
+	<div th:replace="public/public_js::validator"></div>
+	<script type="text/javascript" th:src="@{/assets/js/toggle_close.js}"></script>
+</body>
+</html>
