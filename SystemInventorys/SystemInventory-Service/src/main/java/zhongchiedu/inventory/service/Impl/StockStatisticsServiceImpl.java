@@ -754,17 +754,14 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	                }
 	                // ==================================================================
 
-	                Double dj = 0.0;
-	                // 增加非数字转换异常防护
-	                if (Common.isNotEmpty(st.getPrice())) {
-	                    try {
-	                        dj = Double.parseDouble(st.getPrice());
-	                    } catch (NumberFormatException e) {
-	                        dj = 0.0; // 非数字则设为0.0
-	                    }
+	                // 单价保留原始精度，兼容 "null"/"undefined" 等脏值，缺失时降级库存主价
+	                BigDecimal dj = parsePrice(st.getPrice());
+	                if (dj == null) {
+	                    dj = parsePrice(stock.getPrice());
 	                }
+	                dj = normalizePrice(dj == null ? BigDecimal.ZERO.setScale(2) : dj);
 	                if (st.isInOrOut()) {
-	                    // ========== 入库逻辑：保留原有逻辑，仅增加数据转换防护 ==========
+	                    // ========== 入库逻辑：金额按 BigDecimal 精确计算，避免浮点长尾 ==========
 	                    Double num = Common.isNotEmpty(st.getNum()) ? st.getNum() : 0.0;
 
 	                    // 入库统计（原有字段结构不变）
@@ -778,7 +775,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	                    in.put("t7", Common.isEmpty(st.getStock().getUnit()) ? "" : st.getStock().getUnit().getName());
 	                    in.put("t8", Common.isEmpty(st.getStock().getItemNo()) ? "" : st.getStock().getItemNo());
 	                    in.put("t9", Common.isEmpty(st.getStock().getSupplier()) ? "" : st.getStock().getSupplier().getName());
-	                    in.put("t10", num * dj);
+	                    in.put("t10", money(toDecimal2(num).multiply(dj)));
 	                    in.put("t11", Common.isEmpty(st.getPname()) ? "" : st.getPname().getName());
 	                    in.put("t12", st.getDescription());
 	                    in.put("t13", Common.isEmpty(st.getUser()) ? "" : st.getUser().getUserName());
@@ -795,12 +792,12 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	                    out.put("b", Common.isEmpty(st.getPname()) ? "" : st.getPname().getName());
 	                    out.put("t1", Common.isEmpty(st.getStock().getName()) ? "" : st.getStock().getName());
 	                    out.put("t2", Common.isEmpty(st.getStock().getModel()) ? "" : st.getStock().getModel());
-	                    // t3字段：展示最终的单价字符串（保留原有格式）
-	                    out.put("t3", Common.isEmpty(String.valueOf(dj)) ? "0.0" : String.valueOf(dj));
+	                    // t3字段：展示最终的单价字符串（保留原始小数精度）
+	                    out.put("t3", dj.toPlainString());
 	                    out.put("t4", st.getDepotTime());
 	                    out.put("t5", num);
 	                    out.put("t6", Common.isEmpty(st.getStock().getUnit()) ? "" : st.getStock().getUnit().getName());
-	                    out.put("t7", num * dj); // 总金额使用新的dj计算
+	                    out.put("t7", money(toDecimal2(num).multiply(dj))); // 总金额按 BigDecimal 精确计算
 	                    out.put("t8", Common.isEmpty(st.getNewCustomer()) ? "" : st.getNewCustomer().getName());
 	                    out.put("t9", Common.isEmpty(st.getStock().getSupplier()) ? "" : st.getStock().getSupplier().getName());
 	                    // 增加st.getUser()空值防护，避免NPE
@@ -1333,8 +1330,15 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 							in.put("modelName",
 									Common.isEmpty(st.getStock().getModel()) ? "" : st.getStock().getModel());
 //							in.put("price", Common.isEmpty(st.getStock().getPrice()) ? "" : st.getStock().getPrice());
-							// 单价=入库总金额/入库数量
-							in.put("price", devide(st.getInprice(), st.getNum()));
+							// 入库单价：优先该笔流水录入单价；缺失时按入库总金额/数量，再降级库存主价（避免金额恒 0）
+							BigDecimal jdPrice = parsePrice(st.getPrice());
+							if (jdPrice == null) {
+								jdPrice = devide(st.getInprice(), st.getNum());
+								if (jdPrice == null || jdPrice.compareTo(BigDecimal.ZERO) == 0) {
+									jdPrice = parsePrice(stock.getPrice());
+								}
+							}
+							in.put("price", jdPrice == null ? BigDecimal.ZERO.setScale(2) : normalizePrice(jdPrice));
 							in.put("unit",
 									Common.isEmpty(st.getStock().getUnit()) ? "" : st.getStock().getUnit().getName());
 							in.put("depotTime", st.getStorageTime().substring(0, 10));
@@ -1368,7 +1372,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 									Common.isEmpty(st.getStock().getName()) ? "" : st.getStock().getName());
 							out.put("modelName",
 									Common.isEmpty(st.getStock().getModel()) ? "" : st.getStock().getModel());
-							out.put("price", Common.isEmpty(st.getStock().getPrice()) ? "" : st.getStock().getPrice());
+							BigDecimal outPrice = parsePrice(st.getStock().getPrice());
+							out.put("price", outPrice == null ? "" : normalizePrice(outPrice));
 							out.put("unit",
 									Common.isEmpty(st.getStock().getUnit()) ? "" : st.getStock().getUnit().getName());
 							out.put("depotTime", st.getDepotTime().substring(0, 10));
@@ -1424,12 +1429,11 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	}
 
 	public BigDecimal devide(Double price, Double num1) {
-		if (Common.isEmpty(price)) {
-			return new BigDecimal(0);
+		if (Common.isEmpty(price) || Common.isEmpty(num1) || num1 <= 0) {
+			return null;
 		}
-		BigDecimal inprice = new BigDecimal(price);
-		BigDecimal num = new BigDecimal(num1);
-		return inprice.divide(num, 2, BigDecimal.ROUND_HALF_UP);
+		// 使用 BigDecimal.valueOf 避免浮点长尾，保留最多 4 位小数兼容三位小数单价
+		return normalizePrice(money(BigDecimal.valueOf(price)).divide(toDecimal2(num1), 4, RoundingMode.HALF_UP));
 	}
 
 	/**
@@ -1688,7 +1692,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			dataMap.put("username", makerName);
 		}
 
-		long allnum = 0;
+		BigDecimal allnum = BigDecimal.ZERO.setScale(2);
 		List<Map<String, Object>> stocks = new ArrayList<>();
 		Map<String, Object> stock;
 		// 根据stockStatistics获取订单号
@@ -1744,8 +1748,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 					Common.isNotEmpty(stockStatisticsList.get(i).getStock().getUnit())
 							? stockStatisticsList.get(i).getStock().getUnit().getName()
 							: "");
-			stock.put("num", stockStatisticsList.get(i).getNum());
-			allnum += stockStatisticsList.get(i).getNum();
+			stock.put("num", toDecimal2(stockStatisticsList.get(i).getNum()));
+			allnum = allnum.add(toDecimal2(stockStatisticsList.get(i).getNum()));
 			stocks.add(stock);
 		}
 
@@ -2132,6 +2136,79 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 
 	}
 
+	/**
+	 * 库存数量/金额统一保留两位小数。
+	 * 使用 BigDecimal.valueOf 避免 new BigDecimal(Double) 带入二进制浮点长尾。
+	 */
+	private static BigDecimal toDecimal2(Double value) {
+	    return value == null
+	            ? BigDecimal.ZERO.setScale(2)
+	            : BigDecimal.valueOf(value).setScale(2, BigDecimal.ROUND_HALF_UP);
+	}
+
+	/** 解析价格原值（保留原始小数精度，不强制两位）；空/"null"/"undefined"/非法/负数返回 null */
+	private static BigDecimal parsePrice(Object value) {
+	    if (value == null) return null;
+	    BigDecimal bd;
+	    if (value instanceof BigDecimal) {
+	        bd = (BigDecimal) value;
+	    } else if (value instanceof Number) {
+	        bd = BigDecimal.valueOf(((Number) value).doubleValue());
+	    } else if (value instanceof String) {
+	        String s = ((String) value).trim().replace(",", "");
+	        if (s.isEmpty() || "null".equalsIgnoreCase(s) || "undefined".equalsIgnoreCase(s)) return null;
+	        try {
+	            bd = new BigDecimal(s);
+	        } catch (NumberFormatException e) {
+	            return null;
+	        }
+	    } else {
+	        return null;
+	    }
+	    return bd.compareTo(BigDecimal.ZERO) < 0 ? null : bd;
+	}
+
+	/** 仅接受大于 0 的价格（用于降级链，避免 "0.00" 截断后续兜底） */
+	private static BigDecimal positivePrice(Object value) {
+	    BigDecimal bd = parsePrice(value);
+	    return (bd != null && bd.compareTo(BigDecimal.ZERO) > 0) ? bd : null;
+	}
+
+	/** 金额统一两位小数（四舍五入） */
+	private static BigDecimal money(BigDecimal value) {
+	    return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
+	}
+
+	/** 单价规范显示：去尾零但保留原始精度（如 0.694 不被截成 0.69） */
+	private static BigDecimal normalizePrice(BigDecimal value) {
+	    BigDecimal bd = value == null ? BigDecimal.ZERO.setScale(2) : value.stripTrailingZeros();
+	    return bd.scale() < 0 ? bd.setScale(0) : bd;
+	}
+
+	/** 金额除以数量得单价，保留最多 4 位小数（兼容三位小数单价） */
+	private static BigDecimal priceDivide(BigDecimal amount, BigDecimal qty) {
+	    if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) return normalizePrice(BigDecimal.ZERO);
+	    return normalizePrice(amount.divide(qty, 4, RoundingMode.HALF_UP));
+	}
+
+	/** 单笔入库单价：优先该笔流水自身录入单价（0 为有效录入），否则按 月结inprice → 月结price → 库存主价 降级 */
+	private static BigDecimal inboundUnitPrice(StockStatistics st, Stock stock, MonthEndStatistics monthStats,
+	        boolean isCurrentMonth) {
+	    BigDecimal own = parsePrice(st.getPrice());
+	    if (own != null) return own;
+	    if (!isCurrentMonth && monthStats != null) {
+	        BigDecimal inprice = positivePrice(monthStats.getInprice());
+	        if (inprice != null) return inprice;
+	        BigDecimal avg = positivePrice(monthStats.getPrice());
+	        if (avg != null) return avg;
+	    }
+	    if (stock != null) {
+	        BigDecimal p = positivePrice(stock.getPrice());
+	        if (p != null) return p;
+	    }
+	    return BigDecimal.ZERO.setScale(2);
+	}
+
 	// TODO //AI修改
 	@Override
 	public Workbook newExport2(HttpServletRequest request, RequestBo requestBo) {
@@ -2235,165 +2312,111 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	        // 初始化变量
 	        BigDecimal oldDj = new BigDecimal(0);// 期初单价
 	        BigDecimal zj = new BigDecimal(0);// 期初总金额
-	        BigDecimal newNum = new BigDecimal(gs.getNewNum());
-	        BigDecimal num = new BigDecimal(gs.getNum());
-	        BigDecimal qcnum = new BigDecimal(0);
+	        BigDecimal newNum = toDecimal2(gs.getNewNum());
+	        BigDecimal num = toDecimal2(gs.getNum());
+	        BigDecimal qcnum = BigDecimal.ZERO.setScale(2);
 	        MonthEndStatistics monthEndStatistics = listMonthEndStatisticsToMap.get(gs.getStock().getId());
 	        if (Common.isNotEmpty(monthEndStatistics)) {
-	            qcnum = new BigDecimal(monthEndStatistics.getMonthEndStockNum());
+	            qcnum = toDecimal2(monthEndStatistics.getMonthEndStockNum());
 	        }
 
-	        // ====================== 期初单价逻辑（原有逻辑保留） ======================
-	        if (isCurrentMonth) {
-	            // 当月：维持原有逻辑
-	            if (Common.isNotEmpty(gs.getStock().getPrice())) {
-	                String price = gs.getStock().getPrice();
-	                boolean numeric = Common.isNumeric(price);
-	                if (!numeric) {
-	                    price = "0.00";
-	                }
-	                oldDj = new BigDecimal(price);
-	                zj = qcnum.multiply(oldDj).setScale(2, BigDecimal.ROUND_HALF_UP);
-	            } else {
-	                oldDj = this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,"");
-	                zj = qcnum.multiply(oldDj).setScale(2, BigDecimal.ROUND_HALF_UP);
-	            }
-	        } else {
-	            // 非当月：优先历史价格，零值/空值则降级到Stock
-	            boolean useHistoryPrice = false;
-	            if (Common.isNotEmpty(monthEndStatistics) && Common.isNotEmpty(monthEndStatistics.getPrice())) {
-	                String historyPrice = monthEndStatistics.getPrice();
-	                // 校验历史价格有效性 + 判断是否为0/0.00
-	                boolean isValidPrice = Common.isNumeric(historyPrice);
-	                BigDecimal historyPriceBig = isValidPrice ? new BigDecimal(historyPrice) : new BigDecimal("0.00");
-	                // 仅当历史价格有效且≠0时使用
-	                if (isValidPrice && historyPriceBig.compareTo(BigDecimal.ZERO) != 0) {
-	                    oldDj = historyPriceBig;
-	                    zj = qcnum.multiply(oldDj).setScale(2, BigDecimal.ROUND_HALF_UP);
-	                    useHistoryPrice = true;
-	                }
-	            }
-	            // 降级逻辑：历史价格为0/空/无效时，从Stock获取
-	            if (!useHistoryPrice) {
-	                if (Common.isNotEmpty(gs.getStock().getPrice())) {
-	                    String stockPrice = gs.getStock().getPrice();
-	                    boolean numeric = Common.isNumeric(stockPrice);
-	                    if (!numeric) {
-	                        stockPrice = "0.00";
-	                    }
-	                    oldDj = new BigDecimal(stockPrice);
-	                    zj = qcnum.multiply(oldDj).setScale(2, BigDecimal.ROUND_HALF_UP);
-	                } else {
-	                    oldDj = this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,"");
-	                    zj = qcnum.multiply(oldDj).setScale(2, BigDecimal.ROUND_HALF_UP);
-	                }
-	            }
-	        }
+        // ====================== 期初单价逻辑（保留原始单价精度，0/空不阻断降级） ======================
+        if (isCurrentMonth) {
+            BigDecimal stockPrice = parsePrice(gs.getStock().getPrice());
+            if (stockPrice != null) {
+                oldDj = normalizePrice(stockPrice);
+                zj = money(qcnum.multiply(oldDj));
+            } else {
+                oldDj = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,""));
+                zj = money(qcnum.multiply(oldDj));
+            }
+        } else {
+            // 非当月：历史价格必须 >0 才使用，否则降级库存主价 / 平均价
+            BigDecimal historyPriceBig = monthEndStatistics != null ? positivePrice(monthEndStatistics.getPrice()) : null;
+            if (historyPriceBig != null) {
+                oldDj = normalizePrice(historyPriceBig);
+                zj = money(qcnum.multiply(oldDj));
+            } else {
+                BigDecimal stockPrice = parsePrice(gs.getStock().getPrice());
+                if (stockPrice != null) {
+                    oldDj = normalizePrice(stockPrice);
+                    zj = money(qcnum.multiply(oldDj));
+                } else {
+                    oldDj = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,""));
+                    zj = money(qcnum.multiply(oldDj));
+                }
+            }
+        }
 
 	        // 期初数据存入map（保持原有正确数据）
 	        outmap.put("oldprice", oldDj);
 	        outmap.put("oldinventory", qcnum);
 	        outmap.put("oldpriceall", zj);
 
-	        // 计算入库/出库数量
-	        long in = 0;
-	        long out = 0;
-	        for (StockStatistics st : entry.getValue()) {
-	            if (st.isInOrOut()) {
-	                in += st.getNum();
-	            } else {
-	                out += st.getNum();
-	            }
-	        }
+        // 计算入库/出库数量与入库金额：数量两位小数；金额优先按每笔入库流水自身单价计算，缺价才降级月结/主价
+        BigDecimal in = BigDecimal.ZERO.setScale(2);
+        BigDecimal out = BigDecimal.ZERO.setScale(2);
+        BigDecimal inpriceall = BigDecimal.ZERO.setScale(2);
+        MonthEndStatistics currentMonthStats = currentQueryMonthStatsMap.get(gs.getStock().getId());
+        for (StockStatistics st : entry.getValue()) {
+            BigDecimal lineQty = toDecimal2(st.getNum());
+            if (st.isInOrOut()) {
+                in = in.add(lineQty);
+                BigDecimal linePrice = inboundUnitPrice(st, gs.getStock(), currentMonthStats, isCurrentMonth);
+                if (linePrice.compareTo(BigDecimal.ZERO) == 0 && gs.getStock() != null) {
+                    linePrice = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH, ""));
+                }
+                inpriceall = inpriceall.add(money(lineQty.multiply(linePrice)));
+            } else {
+                out = out.add(lineQty);
+            }
+        }
+        // 入库单价 = 实际入库金额 / 入库数量（与原始入库单口径一致，避免月结 inprice=0 导致金额为 0）
+        BigDecimal inPrice = priceDivide(inpriceall, in);
 
-	        // ====================== 重构入库单价（inprice）逻辑（核心新增） ======================
-	        BigDecimal inPrice = BigDecimal.ZERO; // 最终入库单价（取自MonthEndStatistics的inprice）
-	        if (isCurrentMonth) {
-	            // 当月：优先计算当月平均单价，兼容原有逻辑
-	            inPrice = this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,"");
-	        } else {
-	            // 历史月份：优先从查询月份的月度统计中取inprice
-	            MonthEndStatistics historyMonthStats = currentQueryMonthStatsMap.get(gs.getStock().getId());
-	            if (historyMonthStats != null && Common.isNotEmpty(historyMonthStats.getInprice()) 
-	                    && Common.isNumeric(historyMonthStats.getInprice())) {
-	                // 核心：使用MonthEndStatistics中的inprice字段
-	                inPrice = new BigDecimal(historyMonthStats.getInprice());
-	            } else if (historyMonthStats != null && Common.isNotEmpty(historyMonthStats.getPrice()) 
-	                    && Common.isNumeric(historyMonthStats.getPrice())) {
-	                // 降级：使用历史月份的price字段
-	                inPrice = new BigDecimal(historyMonthStats.getPrice());
-	            } else if (oldDj.compareTo(BigDecimal.ZERO) != 0) {
-	                // 再降级：使用期初单价
-	                inPrice = oldDj;
-	            } else if (Common.isNotEmpty(gs.getStock().getPrice()) && Common.isNumeric(gs.getStock().getPrice())) {
-	                // 最终降级：使用库存基础价格
-	                inPrice = new BigDecimal(gs.getStock().getPrice());
-	            } else {
-	                // 兜底：计算平均单价
-	                inPrice = this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,"");
-	            }
-	        }
+        // ====================== 变动单价（changeDj）：历史价格必须 >0 才使用，0 不阻断降级 ======================
+        BigDecimal changeDj = BigDecimal.ZERO;
+        if (isCurrentMonth) {
+            changeDj = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,""));
+        } else {
+            BigDecimal histPrice = currentMonthStats != null ? positivePrice(currentMonthStats.getPrice()) : null;
+            if (histPrice != null) {
+                changeDj = normalizePrice(histPrice);
+            } else if (oldDj.compareTo(BigDecimal.ZERO) != 0) {
+                changeDj = oldDj;
+            } else if (gs.getStock() != null && parsePrice(gs.getStock().getPrice()) != null) {
+                changeDj = normalizePrice(parsePrice(gs.getStock().getPrice()));
+            } else {
+                changeDj = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,""));
+            }
+        }
 
-	        // ====================== 变动单价（changeDj）逻辑（原有逻辑保留，仅调整变量名） ======================
-	        BigDecimal changeDj = BigDecimal.ZERO; // 出库使用的变动单价（原有逻辑）
-	        if (isCurrentMonth) {
-	            changeDj = this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,"");
-	        } else {
-	            MonthEndStatistics historyMonthStats = currentQueryMonthStatsMap.get(gs.getStock().getId());
-	            
-	            if (historyMonthStats != null && Common.isNotEmpty(historyMonthStats.getPrice()) 
-	                    && Common.isNumeric(historyMonthStats.getPrice())) {
-	                changeDj = new BigDecimal(historyMonthStats.getPrice());
-	            } else if (oldDj.compareTo(BigDecimal.ZERO) != 0) {
-	                changeDj = oldDj;
-	            } else if (Common.isNotEmpty(gs.getStock().getPrice()) && Common.isNumeric(gs.getStock().getPrice())) {
-	                changeDj = new BigDecimal(gs.getStock().getPrice());
-	            } else {
-	                changeDj = this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH,"");
-	            }
-	        }
+        outmap.put("in", in);
+        outmap.put("inprice", inPrice);
+        outmap.put("inpriceall", inpriceall);
 
-	        // ====================== 入库金额计算（改用新的inPrice） ======================
-	        BigDecimal inBig = new BigDecimal(in);
-	        BigDecimal inpriceall = BigDecimal.ZERO;
-	        if (in > 0) {
-	            inpriceall = inBig.multiply(inPrice).setScale(2, BigDecimal.ROUND_HALF_UP);
-	        }
-	        outmap.put("in", in);
-	        outmap.put("inprice", inPrice); // 存入MonthEndStatistics的inprice
-	        outmap.put("inpriceall", inpriceall);
+        // ====================== 出库单价与金额（单价保留原始精度，金额两位小数） ======================
+        BigDecimal outprice = BigDecimal.ZERO;
+        BigDecimal denominator = qcnum.add(in);
+        // 当月/历史统一按移动加权平均：(期初金额 + 本期入库金额) / (期初数量 + 本期入库数量)
+        // 避免期末金额与入库金额口径不一致（如入库按 2000、期末却按 2212 计算）
+        if (denominator.compareTo(BigDecimal.ZERO) > 0) {
+            outprice = priceDivide(zj.add(inpriceall), denominator);
+        } else if (changeDj.compareTo(BigDecimal.ZERO) > 0) {
+            outprice = changeDj;
+        } else {
+            outprice = oldDj;
+        }
+        BigDecimal outpriceall = money(out.multiply(outprice));
+        outmap.put("out", out);
+        outmap.put("outprice", outprice);
+        outmap.put("outpriceall", outpriceall);
 
-	        // ====================== 出库单价逻辑（完全保留原有逻辑） ======================
-	        BigDecimal outprice = BigDecimal.ZERO;
-	        BigDecimal denominator = qcnum.add(inBig); // 分母：期初数量 + 入库数量
-	        
-	        if(isCurrentMonth) {
-	        	  if (denominator.compareTo(BigDecimal.ZERO) > 0) { // 防止除数为0
-		            outprice = zj.add(inpriceall).divide(denominator, 2, BigDecimal.ROUND_HALF_UP);
-		        } else if (changeDj.compareTo(BigDecimal.ZERO) > 0) { // 降级使用变动单价
-		            outprice = changeDj;
-		        } else {
-		            outprice = oldDj; // 最终降级使用期初单价
-		        }
-	        }else {
-	        	outprice = changeDj;
-	        }
-
-	        // 计算出库金额
-	        BigDecimal outBig = new BigDecimal(out);
-	        BigDecimal outpriceall = outBig.multiply(outprice).setScale(2, BigDecimal.ROUND_HALF_UP);
-	        outmap.put("out", out);
-	        outmap.put("outprice", outprice); // outprice保持原有逻辑不变
-	        outmap.put("outpriceall", outpriceall);
-
-	        // 计算期末库存数量（原有逻辑保留）
-	        BigDecimal qmnum = qcnum.add(inBig).subtract(outBig);
-	        
-	        // 期末总价计算逻辑（原有逻辑保留）
-	        BigDecimal qmzj = qmnum.multiply(outprice).setScale(2, BigDecimal.ROUND_DOWN);
-	        outmap.put("newprice", outprice);
-	        outmap.put("newinventory", qmnum);
-	        outmap.put("newpriceall", qmzj); 
+        BigDecimal qmnum = qcnum.add(in).subtract(out);
+        BigDecimal qmzj = money(qmnum.multiply(outprice));
+        outmap.put("newprice", outprice);
+        outmap.put("newinventory", qmnum);
+        outmap.put("newpriceall", qmzj);
 	        outmap.put("purchaseInvoiceDate",
 	                Common.isEmpty(gs.getPurchaseInvoiceDate()) ? "" : gs.getPurchaseInvoiceDate());
 	        outlist.add(outmap);
@@ -3512,8 +3535,8 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			BigDecimal qcnum;// 期初库存 为当前时间的前一次库存数量
 			BigDecimal dj = new BigDecimal(0);// 单价
 			BigDecimal zj = new BigDecimal(0);// 总金额
-			BigDecimal newNum = new BigDecimal(gs.getNewNum());
-			BigDecimal num = new BigDecimal(gs.getNum());
+			BigDecimal newNum = toDecimal2(gs.getNewNum());
+			BigDecimal num = toDecimal2(gs.getNum());
 			if (gs.isInOrOut()) {
 				// 如果是入库，需要减去入库数量
 				qcnum = newNum.subtract(num);
@@ -3523,17 +3546,13 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 			}
 			
 			
-			if (Common.isNotEmpty(gs.getStock().getPrice())) {
-				String price = gs.getStock().getPrice();
-				boolean numeric = Common.isNumeric(price);
-				if (!numeric) {
-					price = "0.00";
-				}
-				dj = new BigDecimal(price);// 期初单价
-				zj = qcnum.multiply(dj).setScale(2, BigDecimal.ROUND_HALF_UP);// 出库总额
-			}else {
-				dj = this.calculateAveragePriceByStockId(gs.getStock().getId(),TimeRangeType.CURRENT_MONTH,"");
-				zj = qcnum.multiply(dj).setScale(2, BigDecimal.ROUND_HALF_UP);// 出库总额
+			BigDecimal stockPrice = parsePrice(gs.getStock().getPrice());
+			if (stockPrice != null) {
+				dj = normalizePrice(stockPrice);// 期初单价（保留原始精度）
+				zj = money(qcnum.multiply(dj));// 期初总额
+			} else {
+				dj = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(),TimeRangeType.CURRENT_MONTH,""));
+				zj = money(qcnum.multiply(dj));// 期初总额
 			}
 			
 			
@@ -3547,56 +3566,56 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 //			//20221123 添加出库入库总价
 //			private Double inprice;
 
-			long in = 0;// 入库数量
-			long inpriceall = 0;// 入库总价
-			long out = 0;// 出库数量
-//			int insize =0; //获入库次数
-//			int outsize =0;//获取出库次数
+			BigDecimal in = BigDecimal.ZERO.setScale(2);// 入库数量
+			BigDecimal inpriceall = BigDecimal.ZERO.setScale(2);// 入库总价
+			BigDecimal out = BigDecimal.ZERO.setScale(2);// 出库数量
 
 			for (StockStatistics st : entry.getValue()) {
 
 				if (st.isInOrOut()) {
-					in += st.getNum();// 入库总数
-//					insize++;//入库量计数
-					inpriceall += Common.isNotEmpty(st.getInprice()) ? st.getInprice() : 0;// 所有入库总额
+					BigDecimal lineQty = toDecimal2(st.getNum());
+					in = in.add(lineQty);// 入库总数
+					// 优先财务录入的入库总价；未填则按该笔流水单价×数量，再降级库存主价/平均价，避免金额恒 0
+					BigDecimal lineAmount = parsePrice(st.getInprice());
+					if (lineAmount == null) {
+						BigDecimal linePrice = parsePrice(st.getPrice());
+						if (linePrice == null && gs.getStock() != null) {
+							linePrice = positivePrice(gs.getStock().getPrice());
+						}
+						if (linePrice == null && gs.getStock() != null) {
+							linePrice = normalizePrice(this.calculateAveragePriceByStockId(gs.getStock().getId(), TimeRangeType.CURRENT_MONTH, ""));
+						}
+						if (linePrice == null) {
+							linePrice = BigDecimal.ZERO.setScale(2);
+						}
+						lineAmount = lineQty.multiply(linePrice);
+					}
+					inpriceall = inpriceall.add(money(lineAmount));// 所有入库总额
 				} else {
-					out += st.getNum();// 出库总数
-//					outsize++;//出库量计数
-
+					out = out.add(toDecimal2(st.getNum()));// 出库总数
 				}
 			}
 
-			BigDecimal a = new BigDecimal(inpriceall);
-			BigDecimal b = new BigDecimal(in);
+			BigDecimal a = inpriceall;
+			BigDecimal b = in;
 
-			BigDecimal crkdj = new BigDecimal(0);
-			if (in > 0) {
-				crkdj = a.divide(b, 2, BigDecimal.ROUND_HALF_UP);
-			}
+			BigDecimal crkdj = priceDivide(a, b);
 
 			outmap.put("in", in);// 入库数量
 			outmap.put("inprice", crkdj);// 入库单价=所有入库总额/入库数量
 			outmap.put("inpriceall", inpriceall);// 入库总额
 
-			BigDecimal d = new BigDecimal(out);
-//			BigDecimal e = new BigDecimal(in);
-			BigDecimal outpriceall = d.multiply(crkdj).setScale(2, BigDecimal.ROUND_HALF_UP);// 出库总额
+			BigDecimal d = out;
+			BigDecimal outpriceall = money(d.multiply(crkdj));// 出库总额
 			outmap.put("out", out);// 出库数量
 			outmap.put("outprice", crkdj);// 出库单价=所有入库总额/入库数量
 			outmap.put("outpriceall", outpriceall);// 出库总额
 
 			// 期末库存数量 单价 金额
 			StockStatistics gsend = entry.getValue().get(0);
-			Double qmnum = 0.0;// 期初库存
-//			long qmdj =0;//单价
-//			long qmzj =0;//总金额
-
-			qmnum = gsend.getNewNum();// 期末库存数量
-			BigDecimal qmzj = zj.add(a).subtract(outpriceall);// 期末总价
-			BigDecimal qmdj = new BigDecimal(0);
-			if (qmnum > 0) {
-				qmdj = qmzj.divide(new BigDecimal(qmnum), 2, BigDecimal.ROUND_HALF_UP);
-			}
+			BigDecimal qmnum = toDecimal2(gsend.getNewNum());// 期末库存数量
+			BigDecimal qmzj = money(zj.add(a).subtract(outpriceall));// 期末总价
+			BigDecimal qmdj = priceDivide(qmzj, qmnum);
 			outmap.put("newprice", qmdj);
 			outmap.put("newinventory", qmnum);
 			outmap.put("newpriceall", qmzj);
@@ -4134,7 +4153,7 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	    List<StockStatistics> stockStatsList = findStockStatisByStockId(stockId, t, date);
 
 	    BigDecimal totalPriceNum = BigDecimal.ZERO; // price*num 的总和
-	    int totalNum = 0; // num 的总和
+	    BigDecimal totalNum = BigDecimal.ZERO.setScale(2); // num 的总和（允许小数，保留两位）
 
 	    for (StockStatistics stats : stockStatsList) {
 	        // 1. 先校验核心字段非空且数量有效
@@ -4145,12 +4164,12 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	        try {
 	            // 2. 统一转换为BigDecimal，兼容 String/Double/Integer/BigDecimal
 	            BigDecimal priceBigDecimal = convertToBigDecimal(stats.getPrice());
-	            BigDecimal numBigDecimal = BigDecimal.valueOf(stats.getNum());
+	            BigDecimal numBigDecimal = toDecimal2(stats.getNum());
 
 	            // 3. 安全计算 price*num 并累加
 	            BigDecimal currentPriceNum = priceBigDecimal.multiply(numBigDecimal);
 	            totalPriceNum = totalPriceNum.add(currentPriceNum);
-	            totalNum += stats.getNum();
+	            totalNum = totalNum.add(numBigDecimal);
 
 	        } catch (Exception e) {
 	            // 捕获类型转换/计算异常，跳过这条无效数据
@@ -4160,12 +4179,12 @@ public class StockStatisticsServiceImpl extends GeneralServiceImpl<StockStatisti
 	    }
 
 	    // 防止除数为0
-	    if (totalNum == 0) {
+	    if (totalNum.compareTo(BigDecimal.ZERO) == 0) {
 	        return BigDecimal.ZERO;
 	    }
 
 	    // 保留2位小数，四舍五入
-	    return totalPriceNum.divide(BigDecimal.valueOf(totalNum), 2, RoundingMode.HALF_UP);
+	    return totalPriceNum.divide(totalNum, 2, RoundingMode.HALF_UP);
 	}
 
 	/**
