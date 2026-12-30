@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+	xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+
+<head th:include="public/public_css::pub_css"></head>
+<head>
+<meta charset="utf-8">
+<style>
+.inv-report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.inv-report-tabs a { padding: 8px 14px; border: 1px solid #e6eaee; border-radius: 5px; text-decoration: none; color: #263645; font-size: 13px; }
+.inv-report-tabs a.active { background: #3e8ef7; color: #fff; border-color: #3e8ef7; }
+.inv-report-filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.inv-report-filter label { font-size: 12px; color: #5b6b7b; margin-right: 4px; }
+.inv-report-filter input, .inv-report-filter select { height: 32px; padding: 4px 8px; border: 1px solid #dfe4ea; border-radius: 4px; font-size: 13px; }
+.inv-report-note { font-size: 12px; color: #7f8c9a; margin-top: 12px; }
+.inv-report-table th, .inv-report-table td { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+</style>
+</head>
+
+<body>
+	<div id="preloader"><div id="status">&nbsp;</div></div>
+	<div th:replace="public/public::top"></div>
+	<div th:replace="public/public::left(activeUri='stockManager')"></div>
+
+	<div class="wrap-fluid">
+		<div class="container-fluid paper-wrap bevel tlbr">
+			<div th:replace="public/public::title"></div>
+			<div th:replace="public/public::menu"></div>
+
+			<div class="content-wrap">
+				<div class="row">
+					<div class="col-lg-12">
+						<div class="nest">
+							<div class="title-alt">
+								<h6><span class="fontawesome-resize-horizontal"></span>&nbsp;<span th:text="${report.title}">库存报表</span></h6>
+							</div>
+							<div class="content-wrap">
+								<div class="body-nest">
+									<div class="inv-report-tabs">
+										<a th:href="@{/reports(type='monthly',start=${params.start},end=${params.end},search=${params.search})}"
+											th:classappend="${reportType == 'monthly'} ? 'active'">月度收支汇总表</a>
+										<a th:href="@{/reports(type='ledger',start=${params.start},end=${params.end},search=${params.search})}"
+											th:classappend="${reportType == 'ledger'} ? 'active'">设备出入库台账</a>
+										<a th:href="@{/reports(type='summary',search=${params.search})}"
+											th:classappend="${reportType == 'summary'} ? 'active'">区域 / 供应商汇总</a>
+										<a th:href="@{/reports(type='anomaly',search=${params.search},anomalyType=${params.anomalyType})}"
+											th:classappend="${reportType == 'anomaly'} ? 'active'">数据异常清单</a>
+									</div>
+
+									<form class="inv-report-filter" method="get" action="/reports">
+										<input type="hidden" name="type" th:value="${reportType}">
+										<span th:if="${reportType == 'monthly' or reportType == 'ledger'}">
+											<label>开始日期</label>
+											<input type="date" name="start" th:value="${params.start}">
+											<label>结束日期</label>
+											<input type="date" name="end" th:value="${params.end}">
+										</span>
+										<span th:if="${reportType == 'anomaly'}">
+											<label>异常类型</label>
+											<select name="anomalyType">
+												<option value="" th:selected="${params.anomalyType == ''}">全部</option>
+												<option value="price" th:selected="${params.anomalyType == 'price'}">零/缺单价名称无括号</option>
+												<option value="unit" th:selected="${params.anomalyType == 'unit'}">单位缺失</option>
+												<option value="sign" th:selected="${params.anomalyType == 'sign'}">出库未签名</option>
+											</select>
+										</span>
+										<label>设备/供应商关键字</label>
+										<input type="text" name="search" th:value="${params.search}" placeholder="名称或型号">
+										<button type="submit" class="btn btn-primary btn-sm">查询</button>
+										<a class="btn btn-success btn-sm"
+											th:href="@{/reports/export(type=${reportType},start=${params.start},end=${params.end},search=${params.search},anomalyType=${params.anomalyType})}">导出 Excel</a>
+										<a th:if="${reportType == 'monthly'}"
+											class="btn btn-default btn-sm"
+											th:href="@{/stockStatistics/exportNew(start=${params.start},end=${params.end})}">导出完整新出入统计报表</a>
+										<span style="font-size:12px;color:#7f8c9a;" th:if="${!#lists.isEmpty(areas)}">当前权限区域：<span
+											th:each="a,iter:${areas}" th:text="${a.name} + (${iter.last} ? '' : '、')"></span></span>
+									</form>
+
+									<div style="overflow-x:auto;">
+										<table class="table-striped footable-res footable metro-blue inv-report-table">
+											<thead>
+												<tr th:if="${!#lists.isEmpty(report.headers)}">
+													<th th:each="h : ${report.headers}" th:text="${h}">列</th>
+												</tr>
+											</thead>
+											<tbody>
+												<tr th:each="row : ${report.rows}">
+													<td th:each="cell : ${row}" th:text="${cell}"></td>
+												</tr>
+												<tr th:if="${#lists.isEmpty(report.rows)}">
+													<td th:colspan="${#lists.isEmpty(report.headers)} ? 1 : ${#lists.size(report.headers)}"
+														style="text-align:center;color:#7f8c9a;padding:24px 0;">暂无数据</td>
+												</tr>
+											</tbody>
+										</table>
+									</div>
+									<div class="inv-report-note" th:text="${report.note}"></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div th:replace="public/public::myModal"></div>
+		</div>
+	</div>
+	<div th:replace="public/public::right"></div>
+	<div th:replace="public/public_js::pub_js"></div>
+	<div th:replace="public/public_js::public_script"></div>
+	<div th:replace="public/public::footer"></div>
+	<div th:replace="public/public_js::validator"></div>
+</body>
+</html>
